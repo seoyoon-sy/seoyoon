@@ -28,6 +28,6 @@ for j, (x, title) in enumerate(((1.6, "강한 열교 (결로 방지 판 1.6)"), 
     for a in ax[:, j]:
         a.set_xticks(list(xs)); a.set_xticklabels(lab, fontsize=8); a.grid(alpha=.3); a.legend(fontsize=8)
         a.spines[["top", "right"]].set_visible(False)
-fig.suptitle("중첩 격자 수렴 시험: 정상상태, 출력 노드는 모든 단계에서 같은 위치 (N3는 VOLTRA 계산 불가로 제외, 강한 열교 N1은 결과 대기)", fontsize=12)
+fig.suptitle("중첩 격자 수렴 시험: 정상상태, 출력 노드는 모든 단계에서 같은 위치 (N3는 VOLTRA 계산 불가로 제외)", fontsize=12)
 fig.tight_layout(); fig.savefig(os.path.join(ROOT, "results", "fig_mesh_nested_vs_voltra.png"), dpi=140)
 print("saved")
