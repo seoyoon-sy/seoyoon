@@ -9,16 +9,17 @@
 """
 import os, sys, pickle
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hbvariant as V
 import numpy as np, pandas as pd
 from hbcalc import Boundary, Solver
 from hbcalc.validate import (EXCEL_LABELS, SIM_POS_VOLTRA_ORDER, load_cases, parse_sheet, night_mask)
 from hbcalc.presets import try3_voltra_mesh_model, try3_excel_strip_props
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "results")
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(V.out("x"))
 os.makedirs(OUT, exist_ok=True)
 CACHE = os.path.join(OUT, "_abs_cache.pkl")
-SHIFTS = (0.0, -0.25)
+SHIFTS = V.SHIFTS
 SETS = {"난방": ("Wall_TI.FTE", "voltra_30cases_night420_통합_v2.xlsx"),
         "비난방": ("Wall_TI_2.FTE", "Non_heating_Tsi.xlsx")}
 N = 744
@@ -27,7 +28,7 @@ N = 744
 _BC = {}
 def _bcs(ti):
     if ti not in _BC:
-        _BC[ti] = {sh: Boundary.from_voltra_files(*(os.path.join(ROOT, f) for f in ("wall_TO.FTE", ti, "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=sh) for sh in SHIFTS}
+        _BC[ti] = {sh: V.bc(*(os.path.join(ROOT, f) for f in ("wall_TO.FTE", ti, "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=sh) for sh in SHIFTS}
     return _BC[ti]
 def _solve(task):
     key, nm, ti, d = task
@@ -35,7 +36,7 @@ def _solve(task):
     lam = {"EPS": eps if eps is not None else 0.032}
     if xps is not None: lam["XPS"] = xps
     rho_, cp_ = try3_excel_strip_props(xps); model = try3_voltra_mesh_model(lam).with_properties(rho={"XPS": rho_}, cp={"XPS": cp_})
-    s = Solver(model); bcs = _bcs(ti)
+    s = V.solver(model); bcs = _bcs(ti)
     for sh in SHIFTS:
         s.run(bcs[sh])
         d[f"M_surf_{sh}"] = np.array([s.series(f"surf_{p}")[:N] for p in SIM_POS_VOLTRA_ORDER])
@@ -76,7 +77,7 @@ def main():
                 rows = []
                 for (k, nm), d in data.items():
                     if k != key: continue
-                    for tag, arr in (("VOLTRA", d[f"V_{kind}"]), ("모사 보정0", d[f"M_{kind}_0.0"]), ("모사 보정-0.25", d[f"M_{kind}_-0.25"])):
+                    for tag, arr in [("VOLTRA", d[f"V_{kind}"]), ("모사 보정0", d[f"M_{kind}_0.0"])] + ([("모사 보정-0.25", d[f"M_{kind}_-0.25"])] if f"M_{kind}_-0.25" in d else []):
                         rows.append([nm, tag, *night_mean(arr)])
                 pd.DataFrame(rows, columns=["케이스", "구분", *cols_pos]).round(3).to_excel(
                     w, sheet_name=f"{key}_{lab}_야간평균", index=False)
@@ -106,8 +107,9 @@ def plots(data):
     x = np.arange(12); xt = [f"{l}\n({s})" if l != s else f"{l}" for l, s in zip(EXCEL_LABELS, SIM_POS_VOLTRA_ORDER)]
 
     # ---- 그림: 모사 대 VOLTRA 산점도 (모든 케이스 x 위치, 야간 평균)
-    fig, axs = plt.subplots(1, 2, figsize=(12, 5.6))
-    for ax, sh, c in zip(axs, ("0.0", "-0.25"), (B, O)):
+    shs = [x for x in ("0.0", "-0.25") if f"M_surf_{x}" in next(iter(data.values()))]
+    fig, axs = plt.subplots(1, len(shs), figsize=(6 * len(shs), 5.6), squeeze=False); axs = axs[0]
+    for ax, sh, c in zip(axs, shs, (B, O)):
         for key, mk in (("난방", "o"), ("비난방", "^")):
             V = np.concatenate([night_mean(d["V_surf"]) for (k, _), d in data.items() if k == key])
             M = np.concatenate([night_mean(d[f"M_surf_{sh}"]) for (k, _), d in data.items() if k == key])

@@ -6,6 +6,8 @@
 사용: python examples/plot_psi_by_model.py"""
 import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hbvariant as HV
 import numpy as np, pandas as pd
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -13,7 +15,7 @@ from matplotlib import font_manager as fm
 fm.fontManager.addfont("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
 plt.rcParams.update({"font.family": "WenQuanYi Zen Hei", "axes.unicode_minus": False})
 INK, MUTED, GRID, SURF = "#1f2328", "#59636e", "#e4e6e8", "#fcfcfb"
-D = os.path.join(ROOT, "results", "psi_endtoend")
+D = os.path.dirname(HV.out("psi_endtoend", "x"))
 te = pd.read_pickle(os.path.join(D, "test.pkl")); te = te[te["shift"] == "shift0"].copy()
 MODELS = ["2차_회귀", "ANN", "KNN", "Random_Forest", "SVR"]; MLAB = {"2차_회귀": "2차 회귀", "ANN": "ANN", "KNN": "KNN", "Random_Forest": "RF", "SVR": "SVR"}
 SC = {"A": "A: 학습 VOLTRA, 시험 VOLTRA (기준)", "B": "B: 학습 VOLTRA, 시험 모사", "C": "C: 학습 모사, 시험 VOLTRA", "D": "D: 학습 모사, 시험 모사"}
@@ -35,7 +37,7 @@ for m in MODELS:
         rows.append({"모델": MLAB[m], "시나리오": s, "케이스단위 평균절대오차율 %": e.mean(), "케이스단위 최대절대오차율 %": e.max(), "최대인 케이스": short(x.loc[e.idxmax(), "case"]),
                      "야간단위 평균절대 %": np.abs(nn).mean(), "야간단위 최대절대 %": np.abs(nn).max(), "A 대비 케이스별 최대 변화 %p": 0 if s == "A" else dA.abs().max(), "A 대비 야간단위 평균절대 변화 %p": 0 if s == "A" else nd.mean(), "A 대비 야간단위 최대 변화 %p": 0 if s == "A" else nd.max(),
                      "A 대비 가장 변한 케이스": "" if s == "A" else short(dA.abs().idxmax())})
-tab = pd.DataFrame(rows); tab.round(3).to_csv(os.path.join(ROOT, "results", "accuracy", "psi_effect_by_model.csv"), index=False, encoding="utf-8-sig")
+tab = pd.DataFrame(rows); tab.round(3).to_csv(HV.out("accuracy", "psi_effect_by_model.csv"), index=False, encoding="utf-8-sig")
 # ---------------- 그림 1: 모델별 정답 대 예측과 부호 있는 오차
 fig, axs = plt.subplots(2, 5, figsize=(21, 9.4), facecolor=SURF, gridspec_kw={"height_ratios": [1.15, 1], "hspace": 0.38, "wspace": 0.22, "left": 0.045, "right": 0.99, "top": 0.78, "bottom": 0.16})
 fig.text(0.02, 0.955, "모델별로 본 정답 대 예측 (모델 평균 없음)", fontsize=20, weight="bold", color=INK)
@@ -58,7 +60,7 @@ for j, m in enumerate(MODELS):
         a_.set_facecolor(SURF)
         for sp_ in ("top", "right"): a_.spines[sp_].set_visible(False)
 fig.legend(*axs[0, 0].get_legend_handles_labels(), loc="upper right", ncol=2, frameon=False, fontsize=11.5, bbox_to_anchor=(0.99, 0.88))
-fig.savefig(os.path.join(ROOT, "results", "fig_psi_pred_by_model.png"), dpi=125, facecolor=SURF); plt.close(fig)
+fig.savefig(HV.out("fig_psi_pred_by_model.png"), dpi=125, facecolor=SURF); plt.close(fig)
 # ---------------- 그림 2: 모사로 바꾸면 예측이 얼마나 달라지나 (케이스 x 모델, 부호 있는 변화 %p)
 fig, axs = plt.subplots(1, 3, figsize=(19, 6.8), facecolor=SURF, gridspec_kw={"wspace": 0.22, "left": 0.12, "right": 0.97, "top": 0.8, "bottom": 0.09})
 fig.text(0.02, 0.945, "VOLTRA 대신 모사를 쓰면 케이스별 예측 Ψ가 얼마나 달라지나 (모델별, 평균 없음)", fontsize=20, weight="bold", color=INK)
@@ -73,6 +75,6 @@ for ax, s in zip(axs, "BCD"):
     ax.set_title(f"{SC[s]} - A", loc="left", fontsize=12.5, color=INK); ax.tick_params(length=0)
     for sp_ in ax.spines.values(): sp_.set_visible(False)
 cb = fig.colorbar(im, ax=axs, fraction=0.018, pad=0.015); cb.set_label("%p", fontsize=10)
-fig.savefig(os.path.join(ROOT, "results", "fig_psi_delta_by_model.png"), dpi=125, facecolor=SURF); plt.close(fig)
+fig.savefig(HV.out("fig_psi_delta_by_model.png"), dpi=125, facecolor=SURF); plt.close(fig)
 pd.set_option("display.width", 250); pd.set_option("display.max_columns", 20)
 print(tab.round(2).to_string(index=False))

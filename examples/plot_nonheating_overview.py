@@ -8,10 +8,11 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
 from matplotlib.ticker import MultipleLocator
 from axis02 import fit_y
+import hbvariant as HV
 fm.fontManager.addfont("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
 plt.rcParams.update({"font.family": "WenQuanYi Zen Hei", "axes.unicode_minus": False})
 INK, MUTED, GRID, SURF, BLUE = "#1f2328", "#59636e", "#e4e6e8", "#fcfcfb", "#2f6fd0"
-d = pd.read_excel(os.path.join(ROOT, "results/surface_temp_absolute.xlsx"), sheet_name="비난방_표면_야간평균")
+d = pd.read_excel(HV.out("surface_temp_absolute.xlsx"), sheet_name="비난방_표면_야간평균")
 cols = [c for c in d.columns if "열" in c]
 V = d[d["구분"] == "VOLTRA"].set_index("케이스")[cols]; M = d[d["구분"] == "모사 보정0"].set_index("케이스")[cols]
 order = (V.max(axis=1) - V.min(axis=1)).sort_values().index.tolist()
@@ -32,9 +33,9 @@ for k, n in enumerate(order):
 for k in range(len(order), nr * nc): axs[k // nc, k % nc].axis("off")
 h = [plt.Line2D([], [], color=BLUE, lw=2), plt.Line2D([], [], marker="o", mfc="none", mec=INK, mew=1.4, ls="", ms=7)]
 fig.legend(h, ["모사", "VOLTRA"], frameon=False, fontsize=10, loc="upper right", ncol=2, bbox_to_anchor=(0.99, 0.992))
-fig.suptitle("비난방(실내온도 변동) 30케이스 야간 평균 표면온도: 모사 대 VOLTRA (왼쪽 위 열교 약함, 오른쪽 아래 강함). y축 눈금 0.2 ℃, 범위는 패널마다 데이터에 맞춤(숫자는 눈금이 많으면 건너뜀)",
+fig.suptitle(f"[{HV.LABEL}] 비난방(실내온도 변동) 30케이스 야간 평균 표면온도: 모사 대 VOLTRA (왼쪽 위 열교 약함, 오른쪽 아래 강함). y축 눈금 0.2 ℃, 범위는 패널마다 데이터에 맞춤(숫자는 눈금이 많으면 건너뜀)",
              x=0.01, ha="left", fontsize=12.5, color=INK)
 fig.text(0.5, 0.01, "접합부 면에서 거리 mm (0 ~ 500, 12개 위치를 같은 간격으로 표시)", ha="center", fontsize=9.5, color=MUTED)
 fig.subplots_adjust(left=0.035, right=0.995, top=0.91, bottom=0.05)
-fig.savefig(os.path.join(ROOT, "results/fig_voltra_vs_hbcalc_30cases_nonheating.png"), dpi=150, facecolor=SURF)
+fig.savefig(HV.out("fig_voltra_vs_hbcalc_30cases_nonheating.png"), dpi=150, facecolor=SURF)
 print("saved")

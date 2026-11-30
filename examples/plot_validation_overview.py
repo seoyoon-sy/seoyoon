@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
 from matplotlib.ticker import MultipleLocator
 from axis02 import fit_y
+import hbvariant as HV
 from hbcalc.validate import night_mask
 fm.fontManager.addfont("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
 plt.rcParams.update({"font.family": "WenQuanYi Zen Hei", "axes.unicode_minus": False})
@@ -40,7 +41,7 @@ def legend(fig, lw=2, y=0.995):
     fig.legend(h, ["모사", "VOLTRA"], frameon=False, fontsize=10, loc="upper right", ncol=2, bbox_to_anchor=(0.99, y))
 
 # ---------------- 1) 39케이스 ----------------
-d = pd.read_excel(os.path.join(ROOT, "results/surface_temp_absolute.xlsx"), sheet_name="난방_표면_야간평균")
+d = pd.read_excel(HV.out("surface_temp_absolute.xlsx"), sheet_name="난방_표면_야간평균")
 cols = [c for c in d.columns if "열" in c]
 V = d[d["구분"] == "VOLTRA"].set_index("케이스")[cols]; M = d[d["구분"] == "모사 보정0"].set_index("케이스")[cols]
 order = (V.max(axis=1) - V.min(axis=1)).sort_values().index.tolist()
@@ -54,15 +55,15 @@ for k, n in enumerate(order):
     ax.set_xticklabels(["0", "", "", "", "", "50", "", "", "", "", "", "500"], fontsize=7.5, color=MUTED)
 for k in range(len(order), nr * nc): axs[k // nc, k % nc].axis("off")
 legend(fig, y=0.992)
-fig.suptitle("난방 39케이스 야간 평균 표면온도: 모사 대 VOLTRA (왼쪽 위 열교 약함, 오른쪽 아래 강함). y축 눈금 0.2 ℃, 범위는 패널마다 데이터에 맞춤(숫자는 눈금이 많으면 건너뜀)",
+fig.suptitle(f"[{HV.LABEL}] 난방 39케이스 야간 평균 표면온도: 모사 대 VOLTRA (왼쪽 위 열교 약함, 오른쪽 아래 강함). y축 눈금 0.2 ℃, 범위는 패널마다 데이터에 맞춤(숫자는 눈금이 많으면 건너뜀)",
              x=0.01, ha="left", fontsize=13, color=INK)
 fig.text(0.5, 0.008, "접합부 면에서 거리 mm (0 ~ 500, 12개 위치를 같은 간격으로 표시)", ha="center", fontsize=9.5, color=MUTED)
 fig.subplots_adjust(left=0.035, right=0.995, top=0.925, bottom=0.04)
-fig.savefig(os.path.join(ROOT, "results/fig_voltra_vs_hbcalc_39cases.png"), dpi=150, facecolor=SURF); plt.close(fig)
+fig.savefig(HV.out("fig_voltra_vs_hbcalc_39cases.png"), dpi=150, facecolor=SURF); plt.close(fig)
 
 # ---------------- 추가 벽체 데이터 ----------------
-tw = pickle.load(open(os.path.join(ROOT, "voltra_results/test_walls/_cmp.pkl"), "rb"))
-vr = pickle.load(open(os.path.join(ROOT, "voltra_results/_cmp.pkl"), "rb"))
+tw = pickle.load(open(HV.cache(os.path.join(ROOT, "voltra_results/test_walls/_cmp.pkl"), "test_walls_cmp.pkl"), "rb"))
+vr = pickle.load(open(HV.cache(os.path.join(ROOT, "voltra_results/_cmp.pkl"), "variants_cmp.pkl"), "rb"))
 DESC = {"N1_light": "N1 경량, EPS 120", "N2_heavy": "N2 중량, EPS 220", "N3_thin": "N3 얇은 단열, EPS 80", "N4_weak": "N4 약한 열교(띠 0.002)",
         "N5_noblock": "N5 블록 없음, 띠 0.5", "N6_noblock_insstrip": "N6 블록 없음, 띠 0.04",
         "A_EPS100": "A EPS 100", "B_EPS250": "B EPS 250", "C_partition250": "C 내벽 250", "D_strip20": "D 띠 20, 돌출 120"}
@@ -79,10 +80,10 @@ for k, (nm, cond, Vs, Ms, pl) in enumerate(walls):
     ax.text(0.97, 0.05, f"시간별 평균오차 {mae:.3f} ℃\n0 mm 편차 {(m - v)[0]:+.3f} ℃", transform=ax.transAxes, fontsize=8.5, color=INK, ha="right")
     ax.set_xticklabels(XT, fontsize=7.5, color=MUTED)
 legend(fig)
-fig.suptitle("추가 벽체 10종 야간 평균 표면온도: 모사 대 VOLTRA (y축 눈금 0.2 ℃, 범위는 패널마다 데이터에 맞춤)", x=0.01, ha="left", fontsize=13, color=INK)
+fig.suptitle(f"[{HV.LABEL}] 추가 벽체 10종 야간 평균 표면온도: 모사 대 VOLTRA (y축 눈금 0.2 ℃, 범위는 패널마다 데이터에 맞춤)", x=0.01, ha="left", fontsize=13, color=INK)
 fig.text(0.5, 0.01, "접합부 면에서 거리 mm: 엑셀 열 이름 (모사 노드 위치)", ha="center", fontsize=9.5, color=MUTED)
 fig.subplots_adjust(left=0.04, right=0.995, top=0.89, bottom=0.075)
-fig.savefig(os.path.join(ROOT, "results/fig_extra_walls_profile.png"), dpi=170, facecolor=SURF); plt.close(fig)
+fig.savefig(HV.out("fig_extra_walls_profile.png"), dpi=170, facecolor=SURF); plt.close(fig)
 
 # ---------------- 3) 접합부 0 mm 시간별 시계열(첫 7일) ----------------
 H = 168; t = np.arange(H)
@@ -107,9 +108,9 @@ for k, (nm, cond, Vs, Ms, pl) in enumerate(walls):
     if j == 0: a.set_ylabel("0 mm 표면온도 (℃)", fontsize=9, color=MUTED); b.set_ylabel("모사 - VOLTRA (℃)", fontsize=9, color=MUTED)
 h = [plt.Line2D([], [], color=GRAY, lw=3.2), plt.Line2D([], [], color=BLUE, lw=1.4)]
 fig.legend(h, ["VOLTRA", "모사"], frameon=False, fontsize=10, loc="upper right", ncol=2, bbox_to_anchor=(0.99, 0.995))
-fig.suptitle("추가 벽체 10종 접합부 0 mm 표면온도 시계열(첫 7일): 위 절대값(y축 눈금 0.2 ℃, 범위는 패널마다 데이터에 맞춤), 아래 오차(띠 ±0.05 ℃). 회색 배경이 야간(18 ~ 07시)", x=0.01, ha="left", fontsize=13, color=INK)
+fig.suptitle(f"[{HV.LABEL}] 추가 벽체 10종 접합부 0 mm 표면온도 시계열(첫 7일): 위 절대값(y축 눈금 0.2 ℃, 범위는 패널마다 데이터에 맞춤), 아래 오차(띠 ±0.05 ℃). 회색 배경이 야간(18 ~ 07시)", x=0.01, ha="left", fontsize=13, color=INK)
 fig.subplots_adjust(left=0.05, right=0.995, top=0.925, bottom=0.04)
-fig.savefig(os.path.join(ROOT, "results/fig_extra_walls_timeseries.png"), dpi=150, facecolor=SURF); plt.close(fig)
+fig.savefig(HV.out("fig_extra_walls_timeseries.png"), dpi=150, facecolor=SURF); plt.close(fig)
 
 rows = []
 for nm, cond, Vs, Ms, pl in walls:

@@ -6,6 +6,8 @@
 사용: python examples/plot_psi_effect.py"""
 import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hbvariant as HV
 import numpy as np, pandas as pd
 from sklearn.metrics import r2_score
 import matplotlib; matplotlib.use("Agg")
@@ -14,7 +16,7 @@ from matplotlib import font_manager as fm
 fm.fontManager.addfont("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
 plt.rcParams.update({"font.family": "WenQuanYi Zen Hei", "axes.unicode_minus": False})
 INK, MUTED, GRID, SURF = "#1f2328", "#59636e", "#e4e6e8", "#fcfcfb"
-D = os.path.join(ROOT, "results", "psi_endtoend")
+D = os.path.dirname(HV.out("psi_endtoend", "x"))
 lo = pd.read_pickle(os.path.join(D, "loco.pkl")); te = pd.read_pickle(os.path.join(D, "test.pkl"))
 lo = lo[lo["shift"] == "shift0"].copy(); te = te[te["shift"] == "shift0"].copy()
 for d in (lo, te): d["err"] = (d.pred - d.actual).abs() / d.actual.abs() * 100; d["abse"] = (d.pred - d.actual).abs(); d["se"] = (d.pred - d.actual) ** 2
@@ -34,10 +36,10 @@ for k in SCEN:
                      독립_Ψ_MAE=np.mean([xt[xt.model == m].abse.mean() for m in MODELS]), 독립_Ψ_RMSE=np.mean([np.sqrt(xt[xt.model == m].se.mean()) for m in MODELS]),
                      LOCO_R2=np.mean([r2_score(xl[xl.model == m].actual, xl[xl.model == m].pred) for m in MODELS])))
 S = pd.DataFrame(rows); S["A 대비 독립(%p)"] = S.독립_오차율 - S.독립_오차율.iloc[0]; S["A 대비 LOCO(%p)"] = S.LOCO_오차율 - S.LOCO_오차율.iloc[0]
-S.round(4).to_csv(os.path.join(ROOT, "results", "accuracy", "psi_effect_summary.csv"), index=False, encoding="utf-8-sig")
+S.round(4).to_csv(HV.out("accuracy", "psi_effect_summary.csv"), index=False, encoding="utf-8-sig")
 # ---- 그림
 fig = plt.figure(figsize=(16, 10), facecolor=SURF); gs = fig.add_gridspec(2, 2, left=0.055, right=0.985, top=0.845, bottom=0.05, hspace=0.36, wspace=0.16)
-fig.text(0.03, 0.955, "모사 표면온도가 선형열관류율(Ψ) 예측 성능에 주는 영향", fontsize=22, weight="bold", color=INK)
+fig.text(0.03, 0.955, ("[" + HV.LABEL + "] " if HV.IS3D else "") + "모사 표면온도가 선형열관류율(Ψ) 예측 성능에 주는 영향", fontsize=22, weight="bold", color=INK)
 fig.text(0.03, 0.915, "사용자 학습 코드(v6.3)를 그대로 통과. VOLTRA만 쓴 경우(A)와 모사만 쓴 경우(D)를 모델별로 비교한다 (일사 보정 0). 모델 평균은 쓰지 않는다", fontsize=12.5, color=MUTED)
 def bars(ax, d, title):
     w = 0.34; x = np.arange(5)
@@ -78,8 +80,8 @@ for i, m in enumerate(MODELS):
 notes = ["D - A: 케이스 한 개의 예측이 모사 때문에 가장 많이 달라진 크기(%p, 정답 대비).",
          "A 케이스 최대오차는 학습모델 자체의 편향(조정 0.07 케이스, 약 +7 ~ +17 %)이고 D에도 똑같이 있다.",
          "출처를 섞은 시험(B 학습 VOLTRA 시험 모사, C 학습 모사 시험 VOLTRA)은 이 그림에서 뺐고",
-         "표에 있다(results/accuracy/psi_effect_by_model.csv). C의 최대 변화는 KNN 2.27, RF 2.11 %p.",
+         "표에 있다(accuracy/psi_effect_by_model.csv). C의 최대 변화는 " + ", ".join(f"{MLAB[i]} {(((pv(m, 'C')[0] - pv(m, 'A')[0]).abs() / pv(m, 'A')[1] * 100).max()):.2f}" for i, m in enumerate(MODELS)) + " %p.",
          "한계: 독립 테스트 10케이스, 시드 한 번. 점 하나는 30야간 평균 예측이다."]
 for j, t in enumerate(notes): axT.text(0, 0.22 - j * 0.045, t, fontsize=9.3, color=MUTED, va="top")
-fig.savefig(os.path.join(ROOT, "results", "fig_psi_effect.png"), dpi=130, facecolor=SURF); plt.close(fig)
+fig.savefig(HV.out("fig_psi_effect.png"), dpi=130, facecolor=SURF); plt.close(fig)
 pd.set_option("display.width", 250); pd.set_option("display.max_columns", 20); print(S.round(4).to_string(index=False))

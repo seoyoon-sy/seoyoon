@@ -9,25 +9,27 @@ from hbcalc import Boundary, Solver
 from hbcalc.validate import night_mask
 from hbcalc.voltra_report import read_report
 import test_walls_def as T
+import hbvariant as HV
 
 DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "voltra_results", "test_walls")
 POS = (0, 5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500)
 N = 744; mk = night_mask(N)
-bc = Boundary.from_voltra_files(*(os.path.join(ROOT, f) for f in ("wall_TO.FTE", "Wall_TI.FTE", "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=0.0)
+TI = "Wall_TI_2.FTE" if "nonheating" in os.path.basename(os.path.normpath(DIR)) else "Wall_TI.FTE"   # 비난방 폴더면 변동 실내온도
+bc = HV.bc(*(os.path.join(ROOT, f) for f in ("wall_TO.FTE", TI, "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=0.0)
 res = {}
 for key in T.WALLS:
     fj, fp = (os.path.join(DIR, f"{key}_{k}.txt") for k in ("junction", "planar"))
     b = T.build(key); r = {}
     if os.path.exists(fp):
-        _, a = read_report(fp); s = Solver(b["mp"]); s.run(bc, nsteps=N)
+        _, a = read_report(fp); s = HV.solver(b["mp"]); s.run(bc, nsteps=N)
         r["planar"] = dict(Vs=a[:N, 5], Vb=a[:N, 6], Ms=s.series("surf")[:N], Mb=s.series("back")[:N])
     if os.path.exists(fj):
         _, a = read_report(fj); V = a[:N, 7:]
-        s = Solver(b["mj"]); s.run(bc, nsteps=N)
+        s = HV.solver(b["mj"]); s.run(bc, nsteps=N)
         Ms = np.array([s.series(f"surf_{p}")[:N] for p in POS]).T; Mb = np.array([s.series(f"back_{p}")[:N] for p in POS]).T
         r["junction"] = dict(Vs=V[:, 0::2], Vb=V[:, 1::2], Ms=Ms, Mb=Mb)
     if r: res[key] = r
-pickle.dump(res, open(os.path.join(DIR, "_cmp.pkl"), "wb"))
+pickle.dump(res, open(HV.cache(os.path.join(DIR, "_cmp.pkl"), os.path.basename(os.path.normpath(DIR)) + "_cmp.pkl"), "wb"))
 pd.set_option("display.width", 230)
 rows = []
 for key, r in res.items():
@@ -45,7 +47,7 @@ for key, r in res.items():
     rows.append(row)
 tab = pd.DataFrame(rows).set_index("벽체").round(3)
 print(tab.T.to_string())
-tab.to_csv(os.path.join(DIR, "comparison_summary.csv"), encoding="utf-8-sig")
+tab.to_csv(HV.cache(os.path.join(DIR, "comparison_summary.csv"), os.path.basename(os.path.normpath(DIR)) + "_comparison_summary.csv"), encoding="utf-8-sig")
 print("\n접합부 위치별 야간 평균 편차(모사-VOLTRA, 표면) ℃, 위치 mm:", POS)
 for key, r in res.items():
     if "junction" in r:

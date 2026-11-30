@@ -5,7 +5,8 @@
 사용: python examples/psi_endtoend.py [출력폴더]"""
 import os, sys, re, pickle, types, warnings
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hbvariant as HV
 import numpy as np, pandas as pd
 from dataclasses import replace
 from hbcalc import Boundary, Solver
@@ -13,7 +14,7 @@ from hbcalc.planar import planar_model
 from hbcalc.presets import TRY3_MATERIALS
 from hbcalc.validate import parse_sheet
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "results", "psi_endtoend")
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(HV.out("psi_endtoend", "x"))
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -36,8 +37,8 @@ BCF = {"난방": "Wall_TI.FTE", "비난방": "Wall_TI_2.FTE"}
 def planar_series(eps, ti, shift):
     mats = dict(TRY3_MATERIALS); mats["EPS"] = replace(mats["EPS"], lam=eps)
     pm = planar_model([("concrete", 200), ("EPS", 180), ("0.5B cement block", 90), ("gypsum", 10)], mats, hrb=5.25)
-    bc = Boundary.from_voltra_files(*(os.path.join(ROOT, f) for f in ("wall_TO.FTE", ti, "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=shift)
-    s = Solver(pm); s.run(bc, nsteps=N)
+    bc = HV.bc(*(os.path.join(ROOT, f) for f in ("wall_TO.FTE", ti, "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=shift)
+    s = HV.solver(pm); s.run(bc, nsteps=N)
     return s.series("surf")[:N], bc.T_out[:N], bc.T_in[:N]
 
 
@@ -120,13 +121,13 @@ def run_scenarios(Vd, Ed, label, rows_loco, rows_test):
 
 def main():
     warnings.filterwarnings("ignore")
-    cache = pickle.load(open(os.path.join(ROOT, "results", "_abs_cache.pkl"), "rb"))
+    cache = pickle.load(open(HV.out("_abs_cache.pkl"), "rb"))
     answer = M.load_answer_table()
     ef_m = pd.ExcelFile(os.path.join(ROOT, "voltra_30cases_night420_통합_v2.xlsx"))
     ef_p = pd.ExcelFile(os.path.join(ROOT, "voltra_plus_result_30케이스_00mm.xlsx"))
     Vd = build_all(ef_m, ef_p, answer)
     rows_loco, rows_test = [], []
-    for sh in (0.0, -0.25):
+    for sh in HV.SHIFTS:
         paths = make_emulator_excels(cache, sh)
         Ed = build_all(pd.ExcelFile(paths["multi"]), pd.ExcelFile(paths["planar"]), answer)
         run_scenarios(Vd, Ed, "shift0" if sh == 0.0 else "shift-0.25", rows_loco, rows_test)

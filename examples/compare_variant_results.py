@@ -2,7 +2,8 @@
 .vtr 와 같은 조건: 템플릿 기본 물성(EPS 0.032, XPS 1.6), 실내온도 Wall_TI_2.FTE(비난방, 템플릿 기본)."""
 import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, ROOT); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hbvariant as HV
 import numpy as np, pandas as pd
 from dataclasses import replace
 from hbcalc import Layer, Boundary, Solver, build_tjunction
@@ -17,24 +18,24 @@ CASES = {"A_EPS100": dict(layers=L(100)), "B_EPS250": dict(layers=L(250)),
 POS = (0, 5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500)
 N = 744
 mk = night_mask(N)
-bcs = {sh: Boundary.from_voltra_files(*(os.path.join(ROOT, f) for f in ("wall_TO.FTE", "Wall_TI_2.FTE", "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=sh) for sh in (0.0, -0.25)}
+bcs = {sh: HV.bc(*(os.path.join(ROOT, f) for f in ("wall_TO.FTE", "Wall_TI_2.FTE", "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=sh) for sh in HV.SHIFTS}
 res = {}
 for key, kw in CASES.items():
     _, a = read_report(os.path.join(DIR, f"{key}.txt"))
     V = a[:N, 7:]                                   # (744, 24): 노드 1..24 = 위치 12개 x (표면, 벽체쪽)
     Vs, Vb = V[:, 0::2], V[:, 1::2]
     model = build_tjunction(replace(try3_spec(snap_mm=1), **kw))
-    s = Solver(model)
+    s = HV.solver(model)
     for sh, bc in bcs.items():
         s.run(bc, nsteps=N)
         Ms = np.array([s.series(f"surf_{p}")[:N] for p in POS]).T
         Mb = np.array([s.series(f"back_{p}")[:N] for p in POS]).T
         res[(key, sh)] = dict(Vs=Vs, Vb=Vb, Ms=Ms, Mb=Mb, V=a[:N])
-pickle_path = os.path.join(DIR, "_cmp.pkl")
+pickle_path = HV.cache(os.path.join(DIR, "_cmp.pkl"), "variants_cmp.pkl")
 import pickle; pickle.dump(res, open(pickle_path, "wb"))
 
 pd.set_option("display.width", 220)
-for sh in (0.0, -0.25):
+for sh in HV.SHIFTS:
     print(f"\n===== 일사 시각 보정 {sh} 시간 =====")
     rows = []
     for key in CASES:

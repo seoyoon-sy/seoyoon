@@ -16,34 +16,42 @@ from hbcalc.validate import night_mask
 from hbcalc.voltra_report import read_report
 import test_walls_def as T
 import model_a_def
+import hbvariant as HV
 fm.fontManager.addfont("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
 plt.rcParams.update({"font.family": "WenQuanYi Zen Hei", "axes.unicode_minus": False})
 INK, MUTED, GRID, SURF = "#1f2328", "#59636e", "#e4e6e8", "#fcfcfb"
 POS = (0, 5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 500); N = 744; mk = night_mask(N)
 R = lambda *p: os.path.join(ROOT, *p)
-bcs = {k: Boundary.from_voltra_files(*(R(f) for f in ("wall_TO.FTE", ti, "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=0.0)
+bcs = {k: HV.bc(*(R(f) for f in ("wall_TO.FTE", ti, "Wall_HO.FHT", "Wall_HI.FHT", "Wall_IG2.FSG", "Wall_ID2.FSD")), solar_shift_h=0.0)
        for k, ti in (("난방", "Wall_TI.FTE"), ("비난방", "Wall_TI_2.FTE"))}
 nm = lambda a: a[mk]                                  # 야간 시간별 값 (420, 12)
 G = {}                                                    # 그룹 -> (V (n,12), M (n,12), 케이스 이름들)
 def add(g, name, V, M):
     v, m, n = G.setdefault(g, ([], [], [])); v.append(V); m.append(M); n.append(name)
-cache = pickle.load(open(R("results", "_abs_cache.pkl"), "rb"))
+cache = pickle.load(open(HV.out("_abs_cache.pkl"), "rb"))
 for (cond, name), d in cache.items():
     add(f"TRY3 {cond}", name, nm(d["V_surf"][:, :N].T), nm(d["M_surf_0.0"][:, :N].T))
+_C3 = {}
+if HV.IS3D:                                            # 3D 는 비교 스크립트가 저장한 결과를 다시 쓴다 (다시 계산하면 수십 분)
+    for c_, f_ in (("난방", "test_walls_cmp.pkl"), ("비난방", "test_walls_nonheating_cmp.pkl")):
+        for k_, r_ in pickle.load(open(HV.out("cache", f_), "rb")).items():
+            if "junction" in r_: _C3[(k_, c_)] = r_["junction"]["Ms"]
+    for (k_, sh_), r_ in pickle.load(open(HV.out("cache", "variants_cmp.pkl"), "rb")).items():
+        if sh_ == 0.0: _C3[(k_, "비난방")] = r_["Ms"]
 def run(model, bc):
-    s = Solver(model); s.run(bc, nsteps=N); return np.array([s.series(f"surf_{p}")[:N] for p in POS]).T
+    s = HV.solver(model); s.run(bc, nsteps=N); return np.array([s.series(f"surf_{p}")[:N] for p in POS]).T
 for key in T.WALLS:
     b = T.build(key)
     for cond, d in (("난방", "voltra_results/test_walls"), ("비난방", "voltra_results/test_walls_nonheating")):
         f = R(d, f"{key}_junction.txt")
         if os.path.exists(f):
-            a = read_report(f)[1][:N, 7:]; add(f"추가 벽체 {cond} (N1 ~ N6)", f"{key} {cond}", nm(a[:, 0::2]), nm(run(b["mj"], bcs[cond])))
+            a = read_report(f)[1][:N, 7:]; add(f"추가 벽체 {cond} (N1 ~ N6)", f"{key} {cond}", nm(a[:, 0::2]), nm(_C3[(key, cond)] if HV.IS3D else run(b["mj"], bcs[cond])))
 L = lambda eps=180: [Layer("concrete", 200), Layer("EPS", eps), Layer("0.5B cement block", 90), Layer("gypsum", 10)]
 VAR = {"A_EPS100": dict(layers=L(100)), "B_EPS250": dict(layers=L(250)), "C_partition250": dict(partition_mm=250), "D_strip20": dict(strip_mm=20, strip_extend_mm=120)}
 for key, kw in VAR.items():
     a = read_report(R("voltra_results", f"{key}.txt"))[1][:N, 7:]
-    add("변형 A ~ D 비난방", key, nm(a[:, 0::2]), nm(run(build_tjunction(replace(try3_spec(snap_mm=1), **kw)), bcs["비난방"])))
-ip = R("results", "accuracy", "independent_test.pkl")
+    add("변형 A ~ D 비난방", key, nm(a[:, 0::2]), nm(_C3[(key, "비난방")] if HV.IS3D else run(build_tjunction(replace(try3_spec(snap_mm=1), **kw)), bcs["비난방"])))
+ip = HV.out("accuracy", "independent_test.pkl")
 if os.path.exists(ip):
     dd = pickle.load(open(ip, "rb"))
     for cond, g in (("heating", "독립 테스트 T1 ~ T8 난방"), ("nonheating", "독립 테스트 T1 ~ T4 비난방")):
@@ -92,7 +100,7 @@ for k, r_ in enumerate(rows):
     for (nme, x, ha), t in zip(cols, vals): axT.text(x, y, t, ha=ha, va="center", fontsize=10, color=INK, weight="bold" if last else "normal")
     if k < len(rows) - 1: axT.plot([0, 1], [y - dy / 2] * 2, color=GRID, lw=0.7)
 axT.text(0, 0.0, "단위 ℃(MAE, RMSE, 최대). r = 피어슨 상관계수, R² = 1 - sum(오차²) / sum((V - 평균 V)²), MAPE = mean(|오차| / |V|) x 100 (V는 섭씨 온도라 0 기준이 임의이므로 참고용). 점 하나 = 케이스 x 위치 x 야간 1시간.", fontsize=9, color=MUTED, va="bottom")
-fig.suptitle("모사 대 VOLTRA, 케이스 x 위치 x 야간 시간별 표면온도 (현재 기본 설정 voltra, 일사 보정 0, 점 하나 = 1시간)", x=0.01, ha="left", fontsize=14)
-fig.savefig(R("results", "fig_scatter_hourly.png"), dpi=130, facecolor=SURF)
-pd.DataFrame(rows).round(4).to_csv(R("results", "accuracy", "scatter_hourly_summary.csv"), index=False, encoding="utf-8-sig")
+fig.suptitle("모사 대 VOLTRA, 케이스 x 위치 x 야간 시간별 표면온도 (" + HV.LABEL + ", 일사 보정 0, 점 하나 = 1시간)", x=0.01, ha="left", fontsize=14)
+fig.savefig(HV.out("fig_scatter_hourly.png"), dpi=130, facecolor=SURF)
+pd.DataFrame(rows).round(4).to_csv(HV.out("accuracy", "scatter_hourly_summary.csv"), index=False, encoding="utf-8-sig")
 print(pd.DataFrame(rows).round(4).to_string(index=False)); print("범위", lim)
