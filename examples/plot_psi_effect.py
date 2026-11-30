@@ -39,8 +39,8 @@ S = pd.DataFrame(rows); S["A 대비 독립(%p)"] = S.독립_오차율 - S.독립
 S.round(4).to_csv(HV.out("accuracy", "psi_effect_summary.csv"), index=False, encoding="utf-8-sig")
 # ---- 그림
 fig = plt.figure(figsize=(16, 10), facecolor=SURF); gs = fig.add_gridspec(2, 2, left=0.055, right=0.985, top=0.845, bottom=0.05, hspace=0.36, wspace=0.16)
-fig.text(0.03, 0.955, ("[" + HV.LABEL + "] " if HV.IS3D else "") + "모사 표면온도가 선형열관류율(Ψ) 예측 성능에 주는 영향", fontsize=22, weight="bold", color=INK)
-fig.text(0.03, 0.915, "사용자 학습 코드(v6.3)를 그대로 통과. VOLTRA만 쓴 경우(A)와 모사만 쓴 경우(D)를 모델별로 비교한다 (일사 보정 0). 모델 평균은 쓰지 않는다", fontsize=12.5, color=MUTED)
+fig.text(0.03, 0.955, "모사 표면온도가 선형열관류율(Ψ) 예측 성능에 주는 영향" + (" (3D)" if HV.IS3D else ""), fontsize=22, weight="bold", color=INK)
+fig.text(0.03, 0.915, ("[" + HV.LABEL + "] " if HV.IS3D else "") + "사용자 학습 코드(v6.3)를 그대로 통과. VOLTRA만 쓴 경우(A)와 모사만 쓴 경우(D)를 모델별로 비교한다 (일사 보정 0). 모델 평균은 쓰지 않는다", fontsize=12.5, color=MUTED)
 def bars(ax, d, title):
     w = 0.34; x = np.arange(5)
     for i, k in enumerate(SHOW):
