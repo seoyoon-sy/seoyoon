@@ -55,6 +55,9 @@ class TJunction:
     snap_mm: float | None = None         # 값을 주면 자동 격자의 모든 격자선을 snap_mm 의 배수로 맞춤 (예: 1)
     x_edges_mm: tuple | None = None      # 격자선을 직접 지정하면 위 격자 조절 값은 무시
     y_edges_mm: tuple | None = None
+    # 격자 수렴 시험용 (기본값이면 이전과 같음)
+    output_lines: bool = True            # False 면 출력 위치에 격자선을 끼워 넣지 않고, 기본 격자에서 가장 가까운 노드를 출력으로 씀
+    refine: int = 0                      # 기본 격자의 모든 칸을 2**refine 등분 (중첩 격자: 기본 격자 노드는 모든 단계에 남음)
 
 
 def _march(a, b, cap, focus, min_cells=1, single=False):
@@ -146,7 +149,7 @@ def build_tjunction(spec: TJunction) -> Model:
     # --- 격자선
     h_min, h_max, g = s.h_min_mm, s.h_max_mm, s.growth
     cap = lambda d: min(h_max, h_min + g * d)
-    xb = [0, xL, xL + st, xR - st, xR, W] + [xR + o for o in s.offsets_mm]
+    xb = [0, xL, xL + st, xR - st, xR, W] + ([xR + o for o in s.offsets_mm] if s.output_lines else [])
     xfocus = [xR] + ([xL] if s.symmetric_mesh else [])
     xedges = np.array(s.x_edges_mm, float) if s.x_edges_mm is not None else _axis(xb, cap, xfocus, caps_interval={})
     if s.mesh_mm and s.x_edges_mm is None:
@@ -170,6 +173,13 @@ def build_tjunction(spec: TJunction) -> Model:
         snap = lambda e: np.unique(np.round(e / s.snap_mm) * s.snap_mm)
         if s.x_edges_mm is None: xedges = snap(xedges)
         if s.y_edges_mm is None: yedges = snap(yedges)
+    offsets = tuple(s.offsets_mm)
+    if not s.output_lines:                       # 기본 격자에서 가장 가까운 노드로 출력 위치를 옮김 (중복은 제거)
+        offsets = tuple(dict.fromkeys(float(round(xedges[np.argmin(np.abs(xedges - (xR + o)))] - xR, 6)) for o in s.offsets_mm))
+    if s.refine:
+        k = 2 ** int(s.refine)
+        sub = lambda e: np.r_[np.concatenate([a + (b - a) * np.arange(k) / k for a, b in zip(e[:-1], e[1:])]), e[-1]]
+        xedges, yedges = sub(xedges), sub(yedges)
     # 격자선을 직접 지정한 경우, 층 경계와 띠 위치가 격자선 위에 있어야 한다 (두께를 바꾸고 옛 격자를 쓰는 실수 방지)
     for nm, br, ed, given in (("x", xb, xedges, s.x_edges_mm), ("y", yb, yedges, s.y_edges_mm)):
         if given is not None:
@@ -209,7 +219,7 @@ def build_tjunction(spec: TJunction) -> Model:
     iy_surf = find(yedges, y_in)
     iy_back = find(yedges, ycum[-2]) if len(s.layers) >= 2 else None
     # 마지막 층(마감재) 뒷면 = 마지막 층의 실외쪽 면
-    for o in s.offsets_mm:
+    for o in offsets:
         ix = find(xedges, xR + o)
         outputs[f"surf_{o:g}"] = (ix, iy_surf)
         if iy_back is not None:
@@ -221,7 +231,7 @@ def build_tjunction(spec: TJunction) -> Model:
     meta = dict(xL=xL, xR=xR, W=W, st=st, Yo=Yo, ycum=list(ycum), y_in=y_in, y_top=y_top,
                 y_strip0=y_strip0, y_strip1=y_strip1, layers=[l.material for l in s.layers],
                 partition_material=s.partition_material, strip_material=s.strip_material,
-                offsets_mm=tuple(s.offsets_mm), z_mm=s.z_mm,
+                offsets_mm=offsets, z_mm=s.z_mm,
                 hand_mesh=(s.x_edges_mm is not None or s.y_edges_mm is not None))
     return Model(xe=xedges * MM, ye=yedges * MM, zt=s.z_mm * MM, cid=cid, materials=mats,
                  zones=zones, outputs=outputs, hrb=s.hrb, meta=meta)
