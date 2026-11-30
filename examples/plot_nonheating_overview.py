@@ -2,6 +2,7 @@
 입력: results/surface_temp_absolute.xlsx 의 비난방_표면_야간평균 시트(모사 보정 0 = 현재 기본 설정)."""
 import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 import numpy as np, pandas as pd
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
