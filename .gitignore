@@ -11,3 +11,4 @@ results/3d/_abs_cache.pkl
 results/3d/psi_endtoend/emu_*.xlsx
 results/3d/cache/
 results/3d/run.log
+results/mesh_final/run.log
