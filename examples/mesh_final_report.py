@@ -63,5 +63,5 @@ for j, c in enumerate(CASES):
         a.set_title(f"{c} (결로 방지 판 {XV[c]:g}): {q}", loc="left", fontsize=10.5); a.set_ylabel(u); a.grid(alpha=.3)
         a.spines[["top", "right"]].set_visible(False)
     ax[0, j].legend(fontsize=8)
-fig.suptitle("격자 수렴 최종 정리: 중첩 격자 N0 ~ N3 (칸을 반씩 쪼갬, 출력 위치 같음), 정상상태. 3D N3 가 없으면 메모리 한계로 계산하지 못한 것", fontsize=12.5, x=0.01, ha="left")
+fig.suptitle("격자 수렴 최종 정리: 중첩 격자 N0 ~ N3 (칸을 반씩 쪼갬, 출력 위치 같음), 정상상태. 3D N3 는 계산 시간 때문에 일부만 있음(2D 와 3D 의 단계별 변화는 거의 같음)", fontsize=12.5, x=0.01, ha="left")
 fig.tight_layout(); fig.savefig(os.path.join(ROOT, "results", "fig_mesh_final.png"), dpi=130); print("saved")
