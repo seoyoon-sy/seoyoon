@@ -39,7 +39,25 @@ def sky_view_factor(surf_az_deg, tilt_deg, obstacles=(), n=180):
     return float(max(0.0, 1.0 - blocked / total))
 
 
-def solar_on_surface(G, D, alt, az, surf_az_deg, tilt_deg, rho_g, obstacles=(), diffuse_obstruction=True):
+def muneer_diffuse_ratio(Gh, Dh, alt, cos_i, sunlit, dayno, tilt_rad):
+    """Muneer 비등방 확산 모델: 경사면 확산 / 수평 확산 (VOLTRA 매뉴얼 D.9.2가 쓰는 모델, 각주 9).
+    상수는 Muneer 의 유럽 값(CIBSE Guide J): 그늘면과 흐린 하늘의 햇빛면 2b/(pi(3+2b)) = 0.25227,
+    맑은 하늘의 햇빛면 0.00263 - 0.712 Kb - 0.6883 Kb^2, Kb = 수평 직달 / 대기권 밖 수평 일사.
+    햇빛면(흐리지 않음): TF (1 - Kb) + Kb cos_i / sin(고도). 그 밖: TF."""
+    b = tilt_rad
+    E0h = 1367.0 * (1 + 0.033 * np.cos(np.radians(360 * dayno / 365))) * np.maximum(np.sin(alt), 1e-3)
+    Ibh = np.maximum(Gh - Dh, 0)
+    Kb = np.clip(np.where(alt > 0, Ibh / E0h, 0.0), 0, 1)
+    geo = np.sin(b) - b * np.cos(b) - np.pi * np.sin(b / 2) ** 2
+    overcast = Ibh <= 0
+    sun_ok = sunlit & ~overcast
+    c = np.where(sun_ok, 0.00263 - 0.712 * Kb - 0.6883 * Kb ** 2, 0.25227)
+    TF = np.cos(b / 2) ** 2 + c * geo
+    return np.where(sun_ok, TF * (1 - Kb) + Kb * np.maximum(cos_i, 0) / np.maximum(np.sin(alt), 1e-3), TF)
+
+
+def solar_on_surface(G, D, alt, az, surf_az_deg, tilt_deg, rho_g, obstacles=(), diffuse_obstruction=True,
+                     diffuse_model="isotropic", dayno=None):
     """경사면 입사 일사(직달 + 확산 + 지면반사), W/m2.
     surf_az_deg: 면의 방위(남 0, 서 +90, 동 -90). tilt_deg: 90 이면 수직.
     obstacles: [(방위min, 방위max, 고도min, 고도max) deg] 태양이 이 범위에 있으면 직달 차단."""
@@ -53,4 +71,10 @@ def solar_on_surface(G, D, alt, az, surf_az_deg, tilt_deg, rho_g, obstacles=(), 
     g, t = np.radians(surf_az_deg), np.radians(tilt_deg)
     cos_i = np.sin(alt) * np.cos(t) + np.cos(alt) * np.sin(t) * np.cos(az - g)
     svf = sky_view_factor(surf_az_deg, tilt_deg, obstacles) if diffuse_obstruction else 1.0
-    return Ib * np.maximum(cos_i, 0) + Dh * svf * (1 + np.cos(t)) / 2 + rho_g * Gh * (1 - np.cos(t)) / 2
+    if diffuse_model == "muneer":
+        if dayno is None:
+            dayno = 1 + np.arange(len(Gh)) // 24
+        Rd = muneer_diffuse_ratio(Gh, Dh, alt, cos_i, (~blocked) & (cos_i > 0), dayno, t)
+    else:
+        Rd = (1 + np.cos(t)) / 2
+    return Ib * np.maximum(cos_i, 0) + Dh * svf * Rd + rho_g * Gh * (1 - np.cos(t)) / 2
