@@ -54,6 +54,7 @@ if __name__ == "__main__":
         V = A[:N, 7:31][:, 0::2].T; n = V.shape[1]
         msk = night_mask(N)[:n]
         for meth in ("3D", "2D"):
+            if (x, meth) not in res: continue
             e = (res[(x, meth)]["M"][:, :n] - V)[:, msk]
             rows.append(dict(케이스=f"결로 방지 {x:g}", 격자="균일 10 mm", 방식=meth, 시각수=int(msk.sum()), **stats(e)))
         c = cache[("난방", f"결로 방지 단열재 {x:g}")]
