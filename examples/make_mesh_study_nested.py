@@ -7,7 +7,8 @@
 TRY3 구성, 결로 방지 판 1.6(강함, 판 물성 콘크리트와 같음)과 0.0001(약함, 밀도 25, 비열 1300), 정상상태 calc 3600, 난방 20 ℃.
 VOLTRA 입력은 voltra_inputs/mesh_study_nested/, hbcalc 기대값(첫 스텝 정상상태 표면 12위치, 열류) expected_hbcalc_steady.csv.
 기대값: 2D(voltra 방식, 확산일사 차단 끔: 정상상태 t=0 은 일사 없음), 3D nz=20 형상계수 버리기 1e-4(VOLTRA 설정), 3D 버리기 없음(물리 해).
-사용: python examples/make_mesh_study_nested.py [단계 목록, 기본 N0,N1,N2] [3d 여부 1/0]"""
+사용: python examples/make_mesh_study_nested.py [단계 목록, 기본 N0,N1,N2] [3d 여부 1/0] [판 열전도율 목록, 기본 1.6,0.0001]
+중간 케이스(판 0.04, 밀도 25 비열 1300) 추가(2026-12-02): python examples/make_mesh_study_nested.py N0,N1,N2,N3 1 0.04"""
 import os, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 import numpy as np, pandas as pd
@@ -33,16 +34,17 @@ def flows(s):
 if __name__ == "__main__":
     levels = (sys.argv[1] if len(sys.argv) > 1 else "N0,N1,N2").split(",")
     do3d = (sys.argv[2] if len(sys.argv) > 2 else "1") == "1"
+    plates = tuple(float(v) for v in (sys.argv[3] if len(sys.argv) > 3 else "1.6,0.0001").split(","))
     bc = Boundary.from_voltra_files(*(os.path.join(ROOT, f) for f in BCF), diffuse_obstruction=True)
     csv = os.path.join(VOUT, "expected_hbcalc_steady.csv")
     old = pd.read_csv(csv) if os.path.exists(csv) else pd.DataFrame()
     rows = []
-    for x in (1.6, 0.0001):
+    for x in plates:
         for lv in levels:
             r = int(lv[1]); m = model(x, r); nm = f"MN_X{x:g}_{lv}"
             write_vtr(m, os.path.join(ROOT, "TRY3_Plus_QTest2.vtr"), os.path.join(VOUT, nm + ".vtr"), calc_s=3600, indoor_bc="heating")
             variants = [("2D", lambda: Solver(m))]
-            if do3d:
+            if do3d and r < 3:
                 variants += [("3D_cut1e-4", lambda: Solver3D(m, nz=20, vf_min=1e-4)), ("3D_cut0", lambda: Solver3D(m, nz=20, vf_min=0.0))]
             for vn, mk in variants:
                 t = time.time(); s = mk(); s.run(bc, nsteps=1); dt = time.time() - t
