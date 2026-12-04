@@ -26,8 +26,31 @@ DSPEC = 0.3                                 # 온도계 사양 ±0.3 ℃ -> U �
 ROOT = Path(__file__).resolve().parents[1] / "results"
 
 
+DESPIKE = True                              # 짧은 튐(환기, 현장 방문) 보간
+SPIKE_TH = dict(q=1.5, Ti=0.4, To=0.4)      # 61분 이동 중앙값에서 이만큼 벗어나면 튐 (W/m2, K)
+SPIKE_GAP, SPIKE_PAD = 10, 10               # 10분 안의 튐은 한 사건으로 묶고, 앞뒤 10분 여유를 둔다
+
+
+def despike(d):
+    """q, Ti, To 각각 튄 구간(+앞뒤 여유)을 직선 보간. 반환: 보간한 자료, 사건 목록."""
+    d = d.copy(); ev = []
+    for c, th in SPIKE_TH.items():
+        x = d[c]; dev = x - x.rolling(61, center=True, min_periods=10).median()
+        idx = np.where((dev.abs() > th).values)[0]
+        if not len(idx): continue
+        bad = np.zeros(len(x), bool)
+        for g in np.split(idx, np.where(np.diff(idx) > SPIKE_GAP)[0] + 1):
+            a, b = max(g[0] - SPIKE_PAD, 0), min(g[-1] + SPIKE_PAD, len(x) - 1); bad[a:b + 1] = True
+            ev.append(dict(col=c, start=d.index[a], end=d.index[b], minutes=b - a + 1, peak=dev.iloc[g].abs().max()))
+        y = x.values.copy(); k = np.arange(len(y)); y[bad] = np.interp(k[bad], k[~bad], y[~bad])
+        d[c] = y; d[f"{c}_interp"] = bad
+    return d, pd.DataFrame(ev)
+
+
 def data(unit):
     d = load(f"{unit}호", START, DAYS)
+    if DESPIKE:
+        d, _ = despike(d)
     mask = (np.arange(len(d)) >= SKIP) & ~d.ti_filled.values
     return d, mask
 
