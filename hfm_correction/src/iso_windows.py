@@ -1,6 +1,6 @@
 """전체 기간에서 ISO 9869-1 평균법 창별 U 와 수렴 조건 (교수님 회의 방향: 창마다 U 가 얼마나 달라지는지 먼저 확인).
 U = Σq / Σ(Ti - To)  (공기 대 공기, 지금까지의 ISO U 와 같은 정의)
-창 길이 D = 5, 7 일, 시작 시각 1 h 간격. 창마다 ISO 9869-1 (2014) 7.2.1 의 조건:
+창 길이 D = 5, 7 일, 시작 시각 하루 간격. 창마다 ISO 9869-1 (2014) 7.2.1 의 조건:
   (a) 기간 72 h 이상, 24 h 배수                -> 5, 7 일 창은 항상 만족
   (b) 끝의 U 가 24 h 전 U 와 ±5 % 이내         (창 시작부터 누적한 U)
   (c) 처음 INT(2D/3) 일과 마지막 INT(2D/3) 일의 U 차이 ±5 % 이내
@@ -17,7 +17,7 @@ from calibrate_cap import despike
 OUT = Path(__file__).resolve().parents[1] / "results/iso_windows"; OUT.mkdir(parents=True, exist_ok=True)
 UNITS = ["501", "606", "607"]
 WINS = [5, 7]
-STEP = 60
+STEP = 1440                                  # 창 시작은 하루 간격
 
 
 def full(unit):
@@ -60,12 +60,12 @@ if __name__ == "__main__":
     for ax, u in zip(axs, UNITS):
         for D, col in zip(WINS, ["#1f77b4", "#d62728"]):
             g = R[(R.unit == u) & (R.days == D)]
-            ax.plot(g.start, g.U, color=col, lw=1.2, label=f"{D}-day window")
+            ax.plot(g.start, g.U, "-", color=col, lw=1.2, marker="s", mfc="none", ms=5, label=f"{D}-day window")
             gc = g[g.converged]; ax.plot(gc.start, gc.U, "o", color=col, ms=2.5, label=f"{D}-day, ISO criteria (b)(c) met")
             gf = g[g.filled_pct > 0]
             if len(gf): ax.plot(gf.start, gf.U, "x", color="#888888", ms=3, label="overlaps 501 filled Ti" if D == WINS[0] else None)
         ax.set_ylabel(f"{u}\nU_ISO, W/(m²K)"); ax.grid(alpha=.3)
     axs[0].legend(frameon=False, fontsize=8, ncol=3)
     axs[-1].set_xlabel("window start"); axs[-1].xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
-    fig.suptitle("ISO 9869-1 average method over the full period: U per window (start every 1 h)")
+    fig.suptitle("ISO 9869-1 average method over the full period: U per window (start every day)")
     fig.tight_layout(); fig.savefig(OUT / "fig_iso_windows.png", dpi=150)

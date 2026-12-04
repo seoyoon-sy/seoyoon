@@ -24,7 +24,7 @@ LAMS = np.round(np.arange(0.045, 0.1351, 0.0025), 4)
 CAPS = np.round(np.arange(0.3, 1.31, 0.1), 2)
 SKIP = 180
 DSPEC, RAD = 0.3, 1.0
-WINS, STEP = [5, 7], 60
+WINS, STEP = [5, 7], 1440          # 창 시작은 하루 간격
 # 이름: (열용량을 맞추나, 열어 둘 오프셋들)
 VARIANTS = {
     "none": (False, []),
@@ -128,12 +128,19 @@ def run(unit, pool):
     return s1, W
 
 
+def daily(df):
+    """창 시작을 하루 간격만 남긴다 (예전 1 h 간격 결과도 같은 기준으로 비교)."""
+    t = (df.start - df.start.min()).dt.total_seconds()
+    return df[(t % 86400) < 90]
+
+
 def summarize(units):
     rows = []
     for u in units:
         W = pd.read_csv(OUT / f"{u}_windows.csv", parse_dates=["start"])
+        W = pd.concat([daily(g) for _, g in W.groupby(["variant", "days"])])
         for D in WINS:
-            iso = pd.read_csv(Path(OUT).parent / f"iso_windows/{u}_{D}d.csv", parse_dates=["start"])
+            iso = daily(pd.read_csv(Path(OUT).parent / f"iso_windows/{u}_{D}d.csv", parse_dates=["start"]))
             iso_ok = iso[iso.filled_pct == 0] if u == "501" else iso
             rows.append(dict(unit=u, days=D, method="ISO", n=len(iso), U_mean=iso.U.mean(), U_min=iso.U.min(), U_max=iso.U.max(),
                              range_pct=100 * (iso.U.max() - iso.U.min()) / iso.U.mean(), cv_pct=100 * iso.U.std() / iso.U.mean(),
@@ -152,12 +159,13 @@ def plot(units):
     fig, axs = plt.subplots(len(units), len(WINS), figsize=(13, 3.3 * len(units)), squeeze=False)
     for i, u in enumerate(units):
         W = pd.read_csv(OUT / f"{u}_windows.csv", parse_dates=["start"])
+        W = pd.concat([daily(g) for _, g in W.groupby(["variant", "days"], sort=False)])
         for j, D in enumerate(WINS):
             ax = axs[i, j]
-            iso = pd.read_csv(Path(OUT).parent / f"iso_windows/{u}_{D}d.csv", parse_dates=["start"])
-            ax.plot(iso.start, iso.U, color=cols["ISO"], lw=1.5, label="ISO average")
+            iso = daily(pd.read_csv(Path(OUT).parent / f"iso_windows/{u}_{D}d.csv", parse_dates=["start"]))
+            ax.plot(iso.start, iso.U, "o-", color=cols["ISO"], lw=1.5, ms=4, label="ISO average")
             for v, g in W[W.days == D].groupby("variant", sort=False):
-                ax.plot(g.start, g.U, color=cols[v], lw=1.2, label=f"dynamic: {v}")
+                ax.plot(g.start, g.U, "o-", color=cols[v], lw=1.2, ms=3, label=f"dynamic: {v}")
             ax.set_title(f"{u}, {D}-day windows", fontsize=10); ax.grid(alpha=.3)
             ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
             if j == 0: ax.set_ylabel("U, W/(m²K)")
