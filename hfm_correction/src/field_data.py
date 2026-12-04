@@ -12,7 +12,14 @@ TI_FILLED = {"501호": ("2022-12-26 01:28", "2022-12-27 11:21")}
 
 # 607호: 시트의 Ti 는 606호 실내(G06)를 24시간 밀어 놓은 값(10,080개 100 % 일치)이라 쓰지 않는다.
 # 대신 0_607호_원본데이터.xlsx 의 '전체데이터' 실내(건구) (= Govee G08, 100 % 일치) 를 쓴다.
-TI_FROM_RAW = {"607호": "0_607호_원본데이터.xlsx"}
+# 606호: 시트의 mV, Tsi, Ti 는 12-27 정오쯤부터 원본과 다르다(12-28 이후 일치율 0~10 %). 원본 '전체데이터'는 01-03 까지 빠짐없음.
+#        12-21 ~ 12-27 오전은 원본과 100 % 같고, q = -mV / 0.00971 도 시트 qi 와 100 % 같으므로 13일 전체를 원본으로 쓴다.
+# 607호: 시트의 mV, Tsi, To 는 13일 내내 원본과 같다(Ti 만 바꿈).
+# 501호: 원본 파일이 없음. 다른 시트를 밀어 넣은 구간은 찾지 못함(모든 시트, ±240 h). 01-02 는 Ti, To 가 비어 있어 12일.
+RAW_FILES = {"606호": "0_606호_원본데이터.xlsx", "607호": "0_607호_원본데이터.xlsx"}
+RAW_COLS = {"606호": ["Ti", "To", "mV", "Tsi"], "607호": ["Ti"]}
+SENS = {"606호": 0.00971, "607호": 0.00975}
+TI_FROM_RAW = RAW_FILES
 
 
 # 1204호: 시트의 To 는 12-25 12:57 부터 606호 복도(G07)를 24시간 밀어 놓은 값(3,543개 100 % 일치).
@@ -61,12 +68,16 @@ def load(sheet="501호", start=None, days=None, flag_filled=True):
     if start is not None:
         s = pd.Timestamp(start)
         d = d.loc[s: s + pd.Timedelta(days=days) - pd.Timedelta(seconds=1)] if days else d.loc[s:]
-    if sheet in TI_FROM_RAW:
+    if sheet in RAW_FILES:
         pr = DERIVED / f"{sheet}_raw_1min.csv"
         r = pd.read_csv(pr) if pr.exists() else extract_raw(sheet)
-        r["t"] = pd.to_datetime(r["t"], format="mixed")
-        d["Ti_sheet"] = d["Ti"]
-        d["Ti"] = r.set_index("t")["Ti"].reindex(d.index)
+        r["t"] = pd.to_datetime(r["t"], format="mixed").dt.floor("min")
+        r = r.drop_duplicates("t").set_index("t")
+        for c in RAW_COLS[sheet]:
+            d[f"{c}_sheet"] = d[c]
+            d[c] = pd.to_numeric(r[c], errors="coerce").reindex(d.index.floor("min")).values
+        if "mV" in RAW_COLS[sheet]:
+            d["q_sheet"] = d["q"]; d["q"] = -d["mV"] / SENS[sheet]
     for col, fname in GOVEE_OVERRIDE.get(sheet, {}).items():
         gv = govee(fname)
         d[f"{col}_sheet"] = d[col]
