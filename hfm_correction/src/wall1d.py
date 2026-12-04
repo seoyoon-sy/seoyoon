@@ -55,12 +55,21 @@ def u_value(layers, hi, ho):
     return 1.0 / (1.0 / hi + r_wall(layers) + 1.0 / ho)
 
 
-def mesh(layers, dx_max=0.005):
-    """층마다 같은 두께 칸으로 나눈다 (칸 두께 <= dx_max). 반환: 칸 두께 dx, 칸 전도도 g=λ/dx, 노드 열용량 C (J/m2K)."""
+# wall_mesh.vtr 의 y 방향 칸 (m), 층별 (실외 -> 실내)
+VOLTRA_CELLS = [[0.012, 0.012], [0.02, 0.02, 0.02, 0.02, 0.01], [0.02, 0.02, 0.02],
+                [0.02, 0.02, 0.02, 0.02, 0.01], [0.0045, 0.0045]]
+
+
+def mesh(layers, dx_max=0.005, cells=None):
+    """층마다 같은 두께 칸으로 나눈다 (칸 두께 <= dx_max). cells 를 주면 층별 칸 두께 목록 그대로 (예: VOLTRA_CELLS).
+    반환: 칸 두께 dx, 칸 전도도 g=λ/dx, 노드 열용량 C (J/m2K)."""
     dx, lam, rc = [], [], []
-    for L in layers:
-        n = max(1, int(np.ceil(L.d / dx_max - 1e-9)))
-        dx += [L.d / n] * n; lam += [L.lam] * n; rc += [L.rho * L.cp] * n
+    for k, L in enumerate(layers):
+        if cells is not None:
+            c = list(cells[k]); assert abs(sum(c) - L.d) < 1e-9, (L.name, sum(c), L.d)
+        else:
+            n = max(1, int(np.ceil(L.d / dx_max - 1e-9))); c = [L.d / n] * n
+        dx += c; lam += [L.lam] * len(c); rc += [L.rho * L.cp] * len(c)
     dx, lam, rc = map(np.asarray, (dx, lam, rc))
     g = lam / dx
     C = np.zeros(len(dx) + 1)
@@ -74,7 +83,7 @@ def _arr(x, n):
 
 
 def simulate(layers, Ti, To, dt=60.0, hci=1.7, hco=4.2, Tri=None, Tro=None, eps_i=0.9, eps_o=0.9,
-             rad="nonlinear", hrb=5.1, dx_max=0.005, q_sol_out=None, return_field=False, T_init=None):
+             rad="nonlinear", hrb=5.1, dx_max=0.005, q_sol_out=None, return_field=False, T_init=None, cells=None):
     """Ti, To: 실내외 공기온도 시계열(같은 길이, 간격 dt). Tri, Tro: 복사온도(없으면 공기온도, VOLTRA trfu=T01/T02 와 같음).
     hci, hco: 대류계수(스칼라 또는 시계열). rad: 'nonlinear' 또는 'linear'(eps*hrb). q_sol_out: 외표면 흡수 일사 W/m2(선택).
     T_init: 첫 시각의 노드 온도(없으면 첫 시각 경계조건의 정상상태, VOLTRA 와 같음).
@@ -83,7 +92,7 @@ def simulate(layers, Ti, To, dt=60.0, hci=1.7, hco=4.2, Tri=None, Tro=None, eps_
     Tri = Ti if Tri is None else _arr(Tri, n); Tro = To if Tro is None else _arr(Tro, n)
     hci, hco = _arr(hci, n), _arr(hco, n)
     qs = np.zeros(n) if q_sol_out is None else _arr(q_sol_out, n)
-    dx, g, C = mesh(layers, dx_max)
+    dx, g, C = mesh(layers, dx_max, cells)
     N = len(C)
     # 전도 행렬(대칭 삼중대각) 띠 형식: ab[0]=위 대각, ab[1]=대각, ab[2]=아래 대각
     diag = np.zeros(N); diag[:-1] += g; diag[1:] += g
