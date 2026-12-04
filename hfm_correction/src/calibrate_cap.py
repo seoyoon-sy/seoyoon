@@ -5,7 +5,7 @@
                   온도 오프셋은 0 (데이터로 정해지지 않음, results/bc_profile 참고). 센서 ±0.3 K 는 U 불확도로만 보고.
 2단계 (롤링):     c, a1, a2 를 1단계 값으로 고정하고 구간마다 λ 만 맞춘다. 구간 U = 그 λ 벽체의 공기 대 공기 U.
 비교: ISO 평균법 / 동적 보정 없음(c = 1) / 동적 열용량 보정(c 맞춤).
-실행: python src/calibrate_cap.py [세대 ...]  (기본 네 세대)    결과: results/<세대>/cap_*, results/capacity/"""
+실행: python src/calibrate_cap.py [세대 ...]  (기본 501, 606, 607)    결과: results/<세대>/cap_*, results/capacity/"""
 import sys
 from pathlib import Path
 from dataclasses import replace
@@ -189,13 +189,13 @@ def plot(unit, out, d, mask, prof, s1, roll, models):
 
 
 if __name__ == "__main__":
-    units = sys.argv[1:] or ["501", "606", "607", "1204"]
+    units = sys.argv[1:] or ["501", "606", "607"]     # 1204 제외 (README)
     P, S, M = [], [], []
     with Pool(4) as pool:
         for u in units:
             p, s, m = run(u, pool); P.append(p); S.append(s); M.append(m)
     out = ROOT / "capacity"; out.mkdir(exist_ok=True)
-    tag = "" if len(units) == 4 else "_" + "_".join(units)
+    tag = "" if len(units) == 3 else "_" + "_".join(units)
     S = pd.concat(S); M = pd.concat(M)
     S.to_csv(out / f"stage1{tag}.csv", index=False); M.to_csv(out / f"rolling_summary{tag}.csv", index=False)
     pd.set_option("display.width", 220); pd.set_option("display.float_format", lambda x: f"{x:.4g}")
