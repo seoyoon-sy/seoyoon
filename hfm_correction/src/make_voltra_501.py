@@ -1,6 +1,7 @@
 """501호 7일(2022-12-21 00:00 ~ 12-27 23:59, 1분 간격) VOLTRA 입력 파일과 1차원 모사 기대값 만들기.
 출력: data/voltra/501_7d/ (TI_501.fte, TO_501.fte, HI_501.fht, HO_501.fht, wall_501_7d.vtr, expected_wall1d.csv)
-.vtr 은 data/voltra/wall_mesh.vtr 에서 경계조건 파일 이름, 계산 시간(calc), 실외 일사(solz=0)만 바꾼다."""
+.vtr 은 data/voltra/wall_mesh.vtr 에서 경계조건 파일 이름, 계산 시간(calc), 실외 일사(solz=0), 해 파일 저장(save=0 1)만 바꾼다.
+save: 원본 save=1 1 은 스텝마다 .sol/.flx/.sfx 를 저장한다(매뉴얼 B.26). 기존 열교 연구의 .vtr 들은 모두 save=0 1 을 썼다."""
 import sys, math
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -42,6 +43,8 @@ for L in lines:
         zone = L.split("=", 1)[1]
     if k == "calc":
         L2 = f"calc={(n - 1) * DT}"
+    elif k == "save":
+        L2 = "save=0 1"
     elif k == "solz" and zone == "exterior_zone1":
         L2 = "solz=0"
     elif k == "funn" and L.split("=", 1)[1] in rep:
