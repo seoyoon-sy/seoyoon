@@ -25,7 +25,8 @@ def extract(sheet="501호"):
 
 def load(sheet="501호", start=None, days=None, flag_filled=True):
     p = DERIVED / f"{sheet}_1min.csv"
-    d = pd.read_csv(p, parse_dates=["t"]) if p.exists() else extract(sheet)
+    d = pd.read_csv(p) if p.exists() else extract(sheet)
+    d["t"] = pd.to_datetime(d["t"], format="mixed")
     d = d.set_index("t")
     if start is not None:
         s = pd.Timestamp(start)

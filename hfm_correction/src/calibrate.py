@@ -1,11 +1,11 @@
-"""HFM 실측 열류 보정과 롤링 U 비교 (501호 첫 7일).
+"""HFM 실측 열류 보정과 롤링 U 비교 (세대별 첫 7일).
 
 1단계 (7일 전체): 단열재 λ, 온도 오프셋 δ(실내 환경온도에 더함, 범위 ±DMAX), 초기 상태(느린 모드 2개의 크기 a1, a2)를
                   실측 q 에 함께 맞춘다. λ 는 격자 탐색 + 포물선 보간, 나머지는 λ 마다 선형 최소제곱(δ 는 범위 제한).
 2단계 (롤링):     δ, a1, a2 는 1단계 값으로 고정하고 구간마다 λ 만 맞춘다. 구간 U = 그 λ 벽체의 공기 대 공기 U
                   (표면 열전달계수는 7일 평균 대류 + 복사, 모든 구간 같은 값).
 비교: ISO 평균법 / 동적 모델 보정 없음(δ = 0) / 동적 모델 보정(δ 맞춤).
-실행: python src/calibrate.py    결과: results/501/
+실행: python src/calibrate.py [세대 번호, 기본 501]    결과: results/<세대>/
 """
 import sys
 from pathlib import Path
@@ -15,14 +15,15 @@ sys.path.insert(0, str(Path(__file__).parent))
 import wall1d as w
 from field_data import load
 
-SHEET, START, DAYS = "501호", "2022-12-21", 7
+UNIT = sys.argv[1] if len(sys.argv) > 1 else "501"
+SHEET, START, DAYS = f"{UNIT}호", "2022-12-21", 7
 DT = 60.0
 DMAX = 0.3                    # 온도 오프셋 범위 (온도계 사양 ±0.3 ℃, IAQVEC 2023 장비표)
 SKIP_H = 3                    # 빠른 모드(시간상수 0.8 h 이하)가 사라질 때까지 맞춤에서 제외하는 시간
 LAMS = np.linspace(0.05, 0.16, 45)
 WIN_DAYS = [1, 2, 3]
 STEP_MIN = 60
-OUT = Path(__file__).resolve().parents[1] / "results/501"; OUT.mkdir(parents=True, exist_ok=True)
+OUT = Path(__file__).resolve().parents[1] / f"results/{UNIT}"; OUT.mkdir(parents=True, exist_ok=True)
 
 d = load(SHEET, START, DAYS)
 Ti, To, qm = d.Ti.values, d.To.values, d.q.values
@@ -117,8 +118,11 @@ def run(variant_mask, tag):
 if __name__ == "__main__":
     allm = np.ones(n, bool)
     s1a, sma, rolla, RS, models = run(allm, "all")
-    s1b, smb, rollb, _, _ = run(~filled, "excl_filled")
-    s1 = pd.concat([s1a, s1b]); sm = pd.concat([sma, smb])
+    if filled.any():
+        s1b, smb, rollb, _, _ = run(~filled, "excl_filled")
+        s1 = pd.concat([s1a, s1b]); sm = pd.concat([sma, smb])
+    else:
+        s1, sm = s1a, sma
     s1.to_csv(OUT / "stage1.csv", index=False); sm.to_csv(OUT / "rolling_summary.csv", index=False)
     pd.set_option("display.width", 200); pd.set_option("display.float_format", lambda x: f"{x:.4g}")
     print(s1.to_string(index=False)); print(sm.to_string(index=False))
@@ -135,7 +139,7 @@ if __name__ == "__main__":
         ax.set_ylabel(f"U, {Ld}-day window\nW/(m²K)"); ax.grid(alpha=.3)
     axs[0].legend(loc="upper right", frameon=False)
     axs[-1].set_xlabel("window start"); axs[-1].xaxis.set_major_formatter(mdates.DateFormatter("%m/%d %H:%M"))
-    fig.suptitle("501: rolling-window U (first 7 days, 1 h step)", y=0.995)
+    fig.suptitle(f"{UNIT}: rolling-window U (first 7 days, 1 h step)", y=0.995)
     fig.tight_layout(); fig.savefig(OUT / "fig_rolling_U.png", dpi=150)
 
     i = int(np.argmin(np.abs(LAMS - s1a.set_index("method").loc["dyn_corr", "lam"])))
