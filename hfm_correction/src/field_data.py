@@ -15,6 +15,18 @@ TI_FILLED = {"501호": ("2022-12-26 01:28", "2022-12-27 11:21")}
 TI_FROM_RAW = {"607호": "0_607호_원본데이터.xlsx"}
 
 
+# 1204호: 시트의 To 는 12-25 12:57 부터 606호 복도(G07)를 24시간 밀어 놓은 값(3,543개 100 % 일치).
+# 그 이전은 G02 와 100 % 같으므로 To 전체를 Govee G02 원본으로 바꾼다. G02 는 12-27 12:55 에 끝나므로 그 뒤는 버린다.
+GOVEE_OVERRIDE = {"1204호": {"To": "G02_1204_outdoor.csv"}}
+
+
+def govee(fname):
+    g = pd.read_csv(ROOT / "data/field" / fname, encoding="utf-8-sig")
+    g.columns = ["t", "T", "RH"]
+    g["t"] = pd.to_datetime(g["t"], format="mixed")
+    return g.set_index("t")["T"].sort_index()
+
+
 def extract_raw(sheet):
     """세대 원본 파일 '전체데이터' 시트: Date, mV, Surf Temp, 실내(건구), 실내(습도), 실외(건구), 실외(습도)."""
     import openpyxl
@@ -55,6 +67,10 @@ def load(sheet="501호", start=None, days=None, flag_filled=True):
         r["t"] = pd.to_datetime(r["t"], format="mixed")
         d["Ti_sheet"] = d["Ti"]
         d["Ti"] = r.set_index("t")["Ti"].reindex(d.index)
+    for col, fname in GOVEE_OVERRIDE.get(sheet, {}).items():
+        gv = govee(fname)
+        d[f"{col}_sheet"] = d[col]
+        d[col] = gv.reindex(d.index.floor("min")).values
     d = d.dropna(subset=["To", "Ti", "q"]).copy()
     d["ti_filled"] = False
     if flag_filled and sheet in TI_FILLED:
