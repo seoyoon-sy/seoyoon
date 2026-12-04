@@ -130,8 +130,10 @@ def run(unit, pool):
 
 def daily(df):
     """창 시작을 하루 간격만 남긴다 (예전 1 h 간격 결과도 같은 기준으로 비교)."""
-    t = (df.start - df.start.min()).dt.total_seconds()
-    return df[(t % 86400) < 90]
+    df = df.sort_values("start").reset_index(drop=True)
+    t = (df.start - df.start.min()).dt.total_seconds() / 86400
+    keep = sorted({int((t - k).abs().idxmin()) for k in range(int(t.max()) + 1) if (t - k).abs().min() < 0.5 / 24})
+    return df.loc[keep]
 
 
 def summarize(units):
