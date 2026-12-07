@@ -1,0 +1,136 @@
+"""온도 최적화(실내 시계열 보정 + 실내외 상수 보정) 결과로 VOLTRA 검증 파일 만들기. 세대마다 전체 측정 기간, 1분 간격.
+
+VOLTRA 경계조건에서는 복사온도가 공기온도를 따라간다 (trfu=T01/T02). 그래서 여기서는 보정을 모두 "공기 + 복사 함께" 로 다시 맞춘다:
+  실내 입력 TI = Ti(30분 평균) + c_i + δ(t)     실외 입력 TO = To(30분 평균) + c_o
+  (복사온도를 따로 재지 않았으므로, 공기 센서가 틀리면 복사온도로 가정한 값도 같이 틀린다 -> 이렇게 보는 것이 일관됨)
+설정: δ 매듭 1시간, α 3, 평균 0, c_i·c_o ±0.3 K, 대류계수 1.7 / 4.2 고정, λ 격자 + 포물선.
+초기 상태: VOLTRA 는 첫 시각 경계조건의 정상상태에서 시작하므로, 기대값도 같은 방식(모드 보정 없음)으로 계산한다.
+  -> 첫 24시간은 초기 상태 영향이 남으므로 비교에서 뺀다 (compare 열).
+출력: data/voltra/opt_<세대>/ (TI_<세대>.fte, TO_<세대>.fte, HI_<세대>.fht, HO_<세대>.fht, wall_<세대>_opt.vtr, ID.fsd, IG.fsg,
+      expected_wall1d.csv, README.txt), results/voltra_opt_summary.csv
+실행: python src/make_voltra_delta.py [세대 ...]"""
+import sys, math, shutil
+from pathlib import Path
+from multiprocessing import Pool
+import numpy as np, pandas as pd
+sys.path.insert(0, str(Path(__file__).parent))
+import wall1d as w
+import calibrate_full as cf
+import calibrate_delta as cd
+from calibrate_cap import layers, parabola
+
+ROOT = Path(__file__).resolve().parents[1]; VDIR = ROOT / "data/voltra"; SRC_VTR = VDIR / "wall_mesh.vtr"
+KNOT, ALPHA, DT, HCI, HCO = 1, 3.0, 60, 1.7, 4.2
+
+
+def responses(args):
+    """λ 하나: q0, 실내·실외 상수 +1 K (공기 + 복사), 모드 2개, 실내 계단 응답."""
+    unit, lam = args
+    d, _ = cf.data(unit); Ti, To = cd.smooth(d.Ti.values), cd.smooth(d.To.values); n = len(Ti); z = np.zeros(n)
+    L = layers(1.0, lam); b = w.simulate(L, Ti, To); q0 = b["q_in"]
+    phi_i = w.simulate(L, Ti + 1, To)["q_in"] - q0
+    phi_o = w.simulate(L, Ti, To + 1)["q_in"] - q0
+    hi, ho = b["hi_tot"].mean(), b["ho_tot"].mean(); tau, V = w.modes(L, hi, ho); hrb = b["hri"].mean() / 0.9
+    M = [w.simulate(L, z, z, rad="linear", hrb=hrb, T_init=V[:, j])["q_in"] for j in (0, 1)]
+    step = np.ones(n); step[0] = 0.0
+    g = w.simulate(L, step, z, rad="linear", hrb=hrb, T_init=np.zeros(len(V)))["q_in"]
+    return unit, lam, np.vstack([q0, phi_i, phi_o, M[0], M[1]]), g, w.u_value(L, hi, ho)
+
+
+def fit_at(R, g, qm, mask, B):
+    X = cd.design(R, g, B); x = cd.solve(X, qm - R[0], mask, B, ALPHA)
+    return x, R[0] + X @ x
+
+
+def write_bc(path, tag, values, com, n, days):
+    lo, hi = math.floor(np.min(values)) - 1, math.ceil(np.max(values)) + 1
+    lines = [f"COM {com}", f"TIM 0 {DT} {n - 1}", f"FMT 7 1 1 {lo} {hi}", "DAT 1 37.4 126.97 0",
+             f"NFT 86400 2 0.333 100 20 0 {days} 0 1"] + [f"{tag}\t{v:.3f}" for v in values]
+    path.write_bytes("\r\n".join(lines).encode("ascii"))
+
+
+def write_vtr(path, unit, lam, n):
+    lines = SRC_VTR.read_bytes().decode("latin-1").split("\r\n"); out, zone, nlam = [], None, 0
+    rep = {"TO_3.fte": f"TO_{unit}.fte", "TI_3.fte": f"TI_{unit}.fte", "HO_2.fht": f"HO_{unit}.fht", "HI_2.fht": f"HI_{unit}.fht"}
+    for L in lines:
+        k = L.split("=")[0]; v = L.split("=", 1)[1] if "=" in L else ""
+        if k == "name": zone = v
+        if k == "lamb":
+            nlam += 1
+            if nlam == 4: L = f"lamb={lam:.6f}"                       # 단열재 (네 번째 재료)
+        elif k == "calc": L = f"calc={(n - 1) * DT}"
+        elif k == "save": L = "save=0 1"
+        elif k == "solz" and zone == "exterior_zone1": L = "solz=0"
+        elif k == "funn" and v in rep: L = "funn=" + rep[v]
+        out.append(L)
+    assert nlam >= 4
+    path.write_bytes("\r\n".join(out).encode("latin-1"))
+
+
+def make(unit, res):
+    d, mask = cf.data(unit); qm = d.q.values; n = len(qm); t = d.index
+    assert (np.diff(t.values).astype("timedelta64[s]").astype(int) == DT).all(), "1분 간격이 아닌 곳이 있음"
+    B = cd.basis(n, KNOT * 60)
+    rs = sorted([r for r in res if r[0] == unit], key=lambda r: r[1])
+    rm = np.array([np.sqrt(np.mean((fit_at(R, g, qm, mask, B)[1] - qm)[mask] ** 2)) for _, _, R, g, _ in rs])
+    lam, _, edge = parabola(cd.LAMS, rm)
+    _, _, R, g, U = responses((unit, lam)); x, qfit = fit_at(R, g, qm, mask, B); delta = B @ x[4:]
+    Ti, To = cd.smooth(d.Ti.values), cd.smooth(d.To.values); TI = Ti + x[0] + delta; TO = To + x[1]
+    L = layers(1.0, lam)
+    ra = w.simulate(L, TI, TO, hci=HCI, hco=HCO, cells=w.VOLTRA_CELLS)
+    rb = w.simulate(L, TI, TO, hci=HCI, hco=HCO, dx_max=0.005)
+    raw = w.simulate(L, d.Ti.values, d.To.values, hci=HCI, hco=HCO, cells=w.VOLTRA_CELLS)     # 보정 전 (측정 원본 입력)
+    comp = mask & (np.arange(n) >= 1440)
+    e = lambda q: float(np.sqrt(np.mean((q - qm)[comp] ** 2)))
+    eh = lambda q: float(np.nanstd(pd.Series(np.where(comp, q - qm, np.nan)).rolling(60, center=True, min_periods=30).mean()))
+
+    o = VDIR / f"opt_{unit}"; o.mkdir(parents=True, exist_ok=True); days = math.ceil(n * DT / 86400); t0 = t[0].strftime("%Y-%m-%d %H:%M:%S")
+    write_bc(o / f"TI_{unit}.fte", "fte", TI, f"{unit} indoor effective temp = Ti(30min mean) + c_i {x[0]:+.3f} + delta(t), start {t0}, 1 min", n, days)
+    write_bc(o / f"TO_{unit}.fte", "fte", TO, f"{unit} corridor temp = To(30min mean) + c_o {x[1]:+.3f}, start {t0}, 1 min", n, days)
+    write_bc(o / f"HI_{unit}.fht", "fht", np.full(n, HCI), f"interior convective coefficient {HCI}", n, days)
+    write_bc(o / f"HO_{unit}.fht", "fht", np.full(n, HCO), f"exterior convective coefficient {HCO}", n, days)
+    write_vtr(o / f"wall_{unit}_opt.vtr", unit, lam, n)
+    for f in ("ID.fsd", "IG.fsg"):
+        shutil.copy(VDIR / f, o / f)
+    pd.DataFrame({"t": t, "time_s": np.arange(n) * DT, "compare": comp.astype(int), "ti_filled": d.ti_filled.values.astype(int),
+                  "Ti_meas": d.Ti.values, "To_meas": d.To.values, "TI_input": TI, "TO_input": TO, "delta": delta,
+                  "q_meas": qm, "Tsi_meas": d.Tsi.values,
+                  "q_in_voltragrid": ra["q_in"], "Tsi_voltragrid": ra["Tsi"], "Tso_voltragrid": ra["Tso"],
+                  "q_in_5mm": rb["q_in"], "Tsi_5mm": rb["Tsi"], "q_in_raw_input": raw["q_in"]}
+                 ).to_csv(o / "expected_wall1d.csv", index=False, float_format="%.5f")
+    s = dict(unit=unit, lam=lam, lam_edge=edge, U=U, c_i=x[0], c_o=x[1], delta_std=float(delta[mask].std()),
+             delta_min=float(delta[mask].min()), delta_max=float(delta[mask].max()), n=n, days=days,
+             rmse_raw=e(raw["q_in"]), rmse_opt=e(ra["q_in"]), rmse_opt_5mm=e(rb["q_in"]), rmse_fit=e(qfit),
+             rmse1h_raw=eh(raw["q_in"]), rmse1h_opt=eh(ra["q_in"]), grid_vs_5mm=float(np.sqrt(np.mean((ra["q_in"] - rb["q_in"]) ** 2))))
+    (o / "README.txt").write_text(f"""{unit}호 VOLTRA 검증 파일 (온도 최적화 결과)
+
+기간: {t0} 부터 {n}분 (calc={(n - 1) * DT} 초), 1분 간격
+경계조건
+  TI_{unit}.fte : 실내 유효온도 = 측정 Ti(30분 평균) {x[0]:+.3f} K + δ(t)   (δ: 1시간 매듭, 평균 0, 표준편차 {s['delta_std']:.3f} K)
+  TO_{unit}.fte : 복도(실외) 온도 = 측정 To(30분 평균) {x[1]:+.3f} K
+  HI_{unit}.fht : 실내 대류계수 {HCI} W/m²K (고정)
+  HO_{unit}.fht : 실외 대류계수 {HCO} W/m²K (고정)
+  복사온도는 공기온도를 따라감 (원본 .vtr 의 trfu=T01/T02 그대로). 일사 없음 (solz=0).
+벽: wall_{unit}_opt.vtr, 단열재(네 번째 재료) λ = {lam:.6f} W/mK  ->  U = {U:.3f} W/m²K
+초기 상태: 첫 시각 경계조건의 정상상태 (VOLTRA 기본과 같음). 첫 24시간은 초기 상태 영향이 남아 비교에서 뺀다.
+
+expected_wall1d.csv (1차원 모델 기대값)
+  compare=1 인 행만 비교 (첫 24시간, 열류 이상값, Ti 채운 구간 제외)
+  q_in_voltragrid : VOLTRA 와 같은 격자로 푼 실내 표면 열류 (W/m², 실내 -> 벽 양수)
+  q_in_5mm        : 5 mm 격자
+  q_in_raw_input  : 보정 전 측정 Ti, To 를 그대로 넣은 값 (비교용)
+  q_meas, Tsi_meas: 실측
+
+RMSE (compare=1, W/m²): 보정 전 {s['rmse_raw']:.3f} -> 보정 후 {s['rmse_opt']:.3f}  (1시간 평균 오차 {s['rmse1h_raw']:.3f} -> {s['rmse1h_opt']:.3f})
+VOLTRA 결과의 실내 표면 열류가 q_in_voltragrid 와 같으면 1차원 모델과 VOLTRA 가 같은 답을 낸다는 뜻이다.
+""", encoding="utf-8")
+    print(" ".join(f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v}" for k, v in s.items()), flush=True)
+    return s
+
+
+if __name__ == "__main__":
+    units = sys.argv[1:] or ["606", "607", "501"]
+    with Pool(4) as p:
+        res = p.map(responses, [(u, l) for u in units for l in cd.LAMS])
+    S = pd.DataFrame([make(u, res) for u in units]); S.to_csv(ROOT / "results/voltra_opt_summary.csv", index=False)
+    pd.set_option("display.width", 250); print(S.round(4).to_string(index=False))
