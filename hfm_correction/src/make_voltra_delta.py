@@ -69,7 +69,8 @@ def write_vtr(path, unit, lam, n):
 
 def make(unit, res):
     d, mask = cf.data(unit); qm = d.q.values; n = len(qm); t = d.index
-    assert (np.diff(t.values).astype("timedelta64[s]").astype(int) == DT).all(), "1분 간격이 아닌 곳이 있음"
+    dts = np.diff(t.values).astype("timedelta64[ms]").astype(float) / 1000      # 기록기 시각이 몇 초 밀린 곳이 있음 (606·607 각 1곳)
+    assert ((dts > 30) & (dts < 120)).all(), "1분 간격에서 크게 벗어난 곳이 있음"     # 모델과 VOLTRA 모두 한 줄 = 1분으로 본다
     B = cd.basis(n, KNOT * 60)
     rs = sorted([r for r in res if r[0] == unit], key=lambda r: r[1])
     rm = np.array([np.sqrt(np.mean((fit_at(R, g, qm, mask, B)[1] - qm)[mask] ** 2)) for _, _, R, g, _ in rs])
