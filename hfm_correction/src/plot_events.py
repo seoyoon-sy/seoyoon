@@ -34,7 +34,7 @@ def one(unit, a, b, Z):
     ax[1].set_ylabel("q, W/m²"); ax[1].set_title("열류", fontsize=11); ax[1].legend(frameon=False, fontsize=8.5, loc="best")
     dT = d.Ti.values - d.Tsi.values
     hm = np.where(np.abs(dT) > 0.3, d.q.values / np.where(dT == 0, np.nan, dT), np.nan)
-    ax[2].plot(tk, sm(hm), color="#555", lw=1.1, label="실측 q / (Ti − Tsi)")
+    ax[2].plot(tk, sm(hm), color="#555", lw=1.1, label="실측 q / (Ti - Tsi)")
     ax[2].plot(tk, sim["hi_tot"][k], color="#C4541F", lw=1.1, label="모델 실내 표면계수 (대류 + 복사)")
     ax[2].set_ylabel("W/m²K"); ax[2].set_ylim(0, 15); ax[2].set_title("실내 표면계수: 실측에서 거꾸로 구한 값과 모델", fontsize=11)
     ax[2].legend(frameon=False, fontsize=8.5, loc="best")
