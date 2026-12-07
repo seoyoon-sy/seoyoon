@@ -18,15 +18,29 @@ import wall1d as w
 import calibrate_full as cf
 import calibrate_delta as cd
 from calibrate_cap import layers, parabola
+from calibrate_delta_out import solve
 
 ROOT = Path(__file__).resolve().parents[1]; VDIR = ROOT / "data/voltra"; SRC_VTR = VDIR / "wall_mesh.vtr"
 KNOT, ALPHA, DT, HCI, HCO = 1, 3.0, 60, 1.7, 4.2
+# 세대별 기간: (계산 시작, 맞춤·비교 시작). 없으면 측정 시작부터 계산하고 맞춤은 전체, 비교는 24시간 뒤부터.
+# 606: Ti 가 12/21 13.9 °C 에서 12/29 까지 하루 0.3~0.4 K 씩 계속 올라 12/30 부터 19.5~19.8 °C 로 수렴.
+#      -> 12/29 00:00 부터 계산(하루는 초기 상태 영향을 빼는 예열), 12/30 00:00 부터 맞춤과 비교.
+PERIOD = {"606": ("2022-12-29 00:00", "2022-12-30 00:00")}
+
+
+def get(unit, full=False):
+    """계산 기간의 자료, 맞춤 마스크, 비교 마스크. full=True 면 측정 전체."""
+    d, mask = cf.data(unit)
+    if unit in PERIOD and not full:
+        a, b = PERIOD[unit]; k = d.index >= a; d, mask = d[k], mask[k]
+        fit = mask & (d.index >= b); return d, fit, fit.copy()
+    return d, mask, mask & (np.arange(len(d)) >= 1440)
 
 
 def responses(args):
     """λ 하나: q0, 실내·실외 상수 +1 K (공기 + 복사), 모드 2개, 실내 계단 응답."""
-    unit, lam = args
-    d, _ = cf.data(unit); Ti, To = cd.smooth(d.Ti.values), cd.smooth(d.To.values); n = len(Ti); z = np.zeros(n)
+    unit, lam, full = args if len(args) == 3 else (*args, False)
+    d, _, _ = get(unit, full); Ti, To = cd.smooth(d.Ti.values), cd.smooth(d.To.values); n = len(Ti); z = np.zeros(n)
     L = layers(1.0, lam); b = w.simulate(L, Ti, To); q0 = b["q_in"]
     phi_i = w.simulate(L, Ti + 1, To)["q_in"] - q0
     phi_o = w.simulate(L, Ti, To + 1)["q_in"] - q0
@@ -37,9 +51,19 @@ def responses(args):
     return unit, lam, np.vstack([q0, phi_i, phi_o, M[0], M[1]]), g, w.u_value(L, hi, ho)
 
 
-def fit_at(R, g, qm, mask, B):
-    X = cd.design(R, g, B); x = cd.solve(X, qm - R[0], mask, B, ALPHA)
+def fit_at(R, g, qm, mask, B, cfix=None):
+    X = cd.design(R, g, B)
+    x = cd.solve(X, qm - R[0], mask, B, ALPHA) if cfix is None else solve(X, qm - R[0], mask, [(4, B, ALPHA)], cfix=cfix)
     return x, R[0] + X @ x
+
+
+def full_offsets(unit, res):
+    """센서 상수 오차는 측정 내내 같다고 보고 측정 전체에서 정한다 (짧은 기간에서는 U 와 맞바뀌어 정해지지 않음)."""
+    d, mask, _ = get(unit, True); qm = d.q.values; B = cd.basis(len(qm), KNOT * 60)
+    rs = sorted([r for r in res if r[0] == unit], key=lambda r: r[1])
+    rm = np.array([np.sqrt(np.mean((fit_at(R, g, qm, mask, B)[1] - qm)[mask] ** 2)) for _, _, R, g, _ in rs])
+    lam, _, _ = parabola(cd.LAMS, rm); _, _, R, g, _ = responses((unit, lam, True)); x, _ = fit_at(R, g, qm, mask, B)
+    return float(x[0]), float(x[1])
 
 
 def write_bc(path, tag, values, com, n, days):
@@ -67,21 +91,20 @@ def write_vtr(path, unit, lam, n):
     path.write_bytes("\r\n".join(out).encode("latin-1"))
 
 
-def make(unit, res):
-    d, mask = cf.data(unit); qm = d.q.values; n = len(qm); t = d.index
+def make(unit, res, cfix=None):
+    d, mask, comp = get(unit); qm = d.q.values; n = len(qm); t = d.index
     dts = np.diff(t.values).astype("timedelta64[ms]").astype(float) / 1000      # 기록기 시각이 몇 초 밀린 곳이 있음 (606·607 각 1곳)
     assert ((dts > 30) & (dts < 120)).all(), "1분 간격에서 크게 벗어난 곳이 있음"     # 모델과 VOLTRA 모두 한 줄 = 1분으로 본다
     B = cd.basis(n, KNOT * 60)
     rs = sorted([r for r in res if r[0] == unit], key=lambda r: r[1])
-    rm = np.array([np.sqrt(np.mean((fit_at(R, g, qm, mask, B)[1] - qm)[mask] ** 2)) for _, _, R, g, _ in rs])
+    rm = np.array([np.sqrt(np.mean((fit_at(R, g, qm, mask, B, cfix)[1] - qm)[mask] ** 2)) for _, _, R, g, _ in rs])
     lam, _, edge = parabola(cd.LAMS, rm)
-    _, _, R, g, U = responses((unit, lam)); x, qfit = fit_at(R, g, qm, mask, B); delta = B @ x[4:]
+    _, _, R, g, U = responses((unit, lam)); x, qfit = fit_at(R, g, qm, mask, B, cfix); delta = B @ x[4:]
     Ti, To = cd.smooth(d.Ti.values), cd.smooth(d.To.values); TI = Ti + x[0] + delta; TO = To + x[1]
     L = layers(1.0, lam)
     ra = w.simulate(L, TI, TO, hci=HCI, hco=HCO, cells=w.VOLTRA_CELLS)
     rb = w.simulate(L, TI, TO, hci=HCI, hco=HCO, dx_max=0.005)
     raw = w.simulate(L, d.Ti.values, d.To.values, hci=HCI, hco=HCO, cells=w.VOLTRA_CELLS)     # 보정 전 (측정 원본 입력)
-    comp = mask & (np.arange(n) >= 1440)
     e = lambda q: float(np.sqrt(np.mean((q - qm)[comp] ** 2)))
     eh = lambda q: float(np.nanstd(pd.Series(np.where(comp, q - qm, np.nan)).rolling(60, center=True, min_periods=30).mean()))
 
@@ -113,10 +136,11 @@ def make(unit, res):
   HO_{unit}.fht : 실외 대류계수 {HCO} W/m²K (고정)
   복사온도는 공기온도를 따라감 (원본 .vtr 의 trfu=T01/T02 그대로). 일사 없음 (solz=0).
 벽: wall_{unit}_opt.vtr, 단열재(네 번째 재료) λ = {lam:.6f} W/mK  ->  U = {U:.3f} W/m²K
-초기 상태: 첫 시각 경계조건의 정상상태 (VOLTRA 기본과 같음). 첫 24시간은 초기 상태 영향이 남아 비교에서 뺀다.
+초기 상태: 첫 시각 경계조건의 정상상태 (VOLTRA 기본과 같음). 비교 시작: {t[comp][0]:%Y-%m-%d %H:%M} (그 전은 초기 상태 영향이 남는 예열 구간).
+맞춤에 쓴 구간: {"λ 와 δ 는 비교 구간, 상수 보정은 측정 전체 (센서 오차는 측정 내내 같다고 봄)" if unit in PERIOD else "계산 기간 전체 (첫 3시간 제외)"}
 
 expected_wall1d.csv (1차원 모델 기대값)
-  compare=1 인 행만 비교 (첫 24시간, 열류 이상값, Ti 채운 구간 제외)
+  compare=1 인 행만 비교 (예열 구간, 열류 이상값, Ti 채운 구간 제외)
   q_in_voltragrid : VOLTRA 와 같은 격자로 푼 실내 표면 열류 (W/m², 실내 -> 벽 양수)
   q_in_5mm        : 5 mm 격자
   q_in_raw_input  : 보정 전 측정 Ti, To 를 그대로 넣은 값 (비교용)
@@ -133,5 +157,9 @@ if __name__ == "__main__":
     units = sys.argv[1:] or ["606", "607", "501"]
     with Pool(4) as p:
         res = p.map(responses, [(u, l) for u in units for l in cd.LAMS])
-    S = pd.DataFrame([make(u, res) for u in units]); S.to_csv(ROOT / "results/voltra_opt_summary.csv", index=False)
+        resf = p.map(responses, [(u, l, True) for u in units if u in PERIOD for l in cd.LAMS])
+    S = pd.DataFrame([make(u, res, full_offsets(u, resf) if u in PERIOD else None) for u in units]); f = ROOT / "results/voltra_opt_summary.csv"
+    if f.exists():
+        old = pd.read_csv(f, dtype={"unit": str}); S = pd.concat([old[~old.unit.isin(units)], S]).set_index("unit").loc[[u for u in ["606", "607", "501"] if u in set(old.unit) | set(units)]].reset_index()
+    S.to_csv(f, index=False)
     pd.set_option("display.width", 250); print(S.round(4).to_string(index=False))
