@@ -11,6 +11,16 @@ plt.rcParams["font.family"] = "WenQuanYi Zen Hei"; plt.rcParams["axes.unicode_mi
 OUT = Path(__file__).resolve().parents[1] / "results/smooth"
 
 
+def shade(ax, d):
+    """Ti 를 채운 구간(실측 아님, 맞춤 제외) 음영. 축 범위는 그대로 둔다."""
+    if d.ti_filled.any():
+        t = d.index[d.ti_filled.values]; lo, hi = ax.get_xlim()
+        a, b = max(mdates.date2num(t[0]), lo), min(mdates.date2num(t[-1]), hi)
+        if a < b:
+            ax.axvspan(a, b, color="#F2C94C", alpha=.3, lw=0, label="Ti 실측 없음 (Tsi+1.5로 채운 값), 맞춤 제외")
+        ax.set_xlim(lo, hi)
+
+
 def one(unit, m, Z, S):
     d, mask = cf.data(unit); qm = d.q.values; t = d.index
     s = t[0].normalize() + pd.Timedelta(days=4); e = s + pd.Timedelta(days=2); k = (t >= s) & (t < e)
@@ -30,6 +40,8 @@ def one(unit, m, Z, S):
         rr = pd.Series(res, index=t).rolling(60, center=True, min_periods=30).mean()
         ax[2].plot(t, rr, color=sty[mm][0], lw=1.0, label=f"{sty[mm][1]}: 1시간 평균 오차 표준편차 {np.nanstd(rr):.3f}")
     ax[2].axhline(0, color="k", lw=0.6); ax[2].set_ylabel("q, W/m²"); ax[2].set_title("오차 = 모델 - 실측 (1시간 평균)", fontsize=11)
+    for a in ax:
+        shade(a, d)
     for a in ax:
         a.grid(alpha=.3); a.legend(frameon=False, fontsize=8.5, loc="best")
     ax[0].xaxis.set_major_formatter(mdates.DateFormatter("%m/%d %H시")); ax[1].xaxis.set_major_formatter(mdates.DateFormatter("%m/%d %H시"))

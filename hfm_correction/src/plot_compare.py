@@ -26,6 +26,16 @@ def columns(Ti, To, lam, hci, hco):
     return A, w.u_value(L, hi, ho)
 
 
+def shade(ax, d):
+    """Ti 를 채운 구간(실측 아님, 맞춤 제외) 음영. 축 범위는 그대로 둔다."""
+    if d.ti_filled.any():
+        t = d.index[d.ti_filled.values]; lo, hi = ax.get_xlim()
+        a, b = max(mdates.date2num(t[0]), lo), min(mdates.date2num(t[-1]), hi)
+        if a < b:
+            ax.axvspan(a, b, color="#F2C94C", alpha=.3, lw=0, label="Ti 실측 없음 (Tsi+1.5로 채운 값), 맞춤 제외")
+        ax.set_xlim(lo, hi)
+
+
 def one(unit):
     d, mask = cf.data(unit); Ti, To, qm = d.Ti.values, d.To.values, d.q.values
     S = pd.read_csv(OUT / f"{unit}_stage1.csv").set_index("variant")
@@ -54,6 +64,8 @@ def one(unit):
         rr = pd.Series(res, index=t).rolling(60, center=True, min_periods=30).mean()
         ax[2].plot(t, rr, color=sty[v][0], lw=1.0, label=f"{sty[v][1]}: 1시간 평균 오차의 표준편차 {np.nanstd(rr):.3f}")
     ax[2].axhline(0, color="k", lw=0.6); ax[2].set_title("오차 = 모델 - 실측 (1시간 평균)", fontsize=11)
+    for a in ax:
+        shade(a, d)
     for a in ax:
         a.set_ylabel("q, W/m²"); a.grid(alpha=.3); a.legend(frameon=False, fontsize=8.5, loc="best")
     for a in (ax[0], ax[2]):
