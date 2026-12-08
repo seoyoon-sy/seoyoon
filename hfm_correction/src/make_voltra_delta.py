@@ -28,9 +28,17 @@ KNOT, ALPHA, DT, HCI, HCO = 1, 3.0, 60, 1.7, 4.2
 PERIOD = {"606": ("2022-12-29 00:00", "2022-12-30 00:00")}
 
 
+FILL = ROOT / "results/fill_ti"     # 실내 온도 빈 구간: 벽 모델 역산 값 (src/fill_ti.py). 맞춤과 비교에서는 계속 뺀다.
+
+
 def get(unit, full=False):
     """계산 기간의 자료, 맞춤 마스크, 비교 마스크. full=True 면 측정 전체."""
     d, mask = cf.data(unit)
+    f = FILL / f"{unit}_gap_inverse.csv"
+    if f.exists() and d.ti_filled.any():
+        g = pd.read_csv(f, parse_dates=["t"]); g = g[g.filled == 1]
+        d = d.copy(); k = d.ti_filled.values; assert k.sum() == len(g)
+        d.loc[k, "Ti"] = g.Ti_model_inverse.values
     if unit in PERIOD and not full:
         a, b = PERIOD[unit]; k = d.index >= a; d, mask = d[k], mask[k]
         fit = mask & (d.index >= b); return d, fit, fit.copy()
@@ -136,7 +144,7 @@ def make(unit, res, cfix=None):
   HO_{unit}.fht : 실외 대류계수 {HCO} W/m²K (고정)
   복사온도는 공기온도를 따라감 (원본 .vtr 의 trfu=T01/T02 그대로). 일사 없음 (solz=0).
 벽: wall_{unit}_opt.vtr, 단열재(네 번째 재료) λ = {lam:.6f} W/mK  ->  U = {U:.3f} W/m²K
-초기 상태: 첫 시각 경계조건의 정상상태 (VOLTRA 기본과 같음). 비교 시작: {t[comp][0]:%Y-%m-%d %H:%M} (그 전은 초기 상태 영향이 남는 예열 구간).
+{"실내 온도 빈 구간 (ti_filled=1, " + t[d.ti_filled.values][0].strftime("%m/%d %H:%M") + " ~ " + t[d.ti_filled.values][-1].strftime("%m/%d %H:%M") + "): 실측 q, To 로 벽 모델을 거꾸로 풀어 복원한 값 (src/fill_ti.py, 가림 검증 오차 약 0.1 K). 맞춤과 비교에서는 뺌." + chr(10) if d.ti_filled.any() else ""}초기 상태: 첫 시각 경계조건의 정상상태 (VOLTRA 기본과 같음). 비교 시작: {t[comp][0]:%Y-%m-%d %H:%M} (그 전은 초기 상태 영향이 남는 예열 구간).
 맞춤에 쓴 구간: {"λ 와 δ 는 비교 구간, 상수 보정은 측정 전체 (센서 오차는 측정 내내 같다고 봄)" if unit in PERIOD else "계산 기간 전체 (첫 3시간 제외)"}
 
 expected_wall1d.csv (1차원 모델 기대값)
