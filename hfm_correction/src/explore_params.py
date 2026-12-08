@@ -37,6 +37,7 @@ GRID = dict(eps_i=np.round(np.r_[0.05, np.arange(0.1, 1.001, 0.05)], 3), hci=np.
             cap_in=np.round(np.geomspace(0.25, 4, 21), 3), cap_out=np.round(np.geomspace(0.25, 4, 21), 3),
             lamb_in=np.round(np.geomspace(0.3, 3, 21), 3), lag_q=np.array([0, 2, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150, 180.]),
             shift_ti=np.arange(-90, 91, 10.), tr_off=np.round(np.arange(-3, 3.01, 0.25), 2), ti_off=np.round(np.arange(-1.5, 1.51, 0.1), 2), to_off=np.round(np.arange(-1.5, 1.51, 0.1), 2), tr_shift=np.arange(-180, 181, 15.), tr_lag=np.array([0, 10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720.]))
+GRID2 = dict(tr_shift=np.arange(-150, 1, 15.), hci=np.array([0.3, 0.5, 0.75, 1.0, 1.25, 1.7, 2.5, 3.5]))   # 두 변수 조합용 (덜 촘촘)
 _D = {}
 
 
@@ -142,6 +143,27 @@ def plot(nm, T):
     fig.tight_layout(); fig.savefig(OUT / f"fig_{nm}.png", dpi=130); plt.close(fig)
 
 
+def plot2(names, T):
+    import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+    plt.rcParams["font.family"] = "WenQuanYi Zen Hei"; plt.rcParams["axes.unicode_minus"] = False
+    a1, a2 = names; fig, ax = plt.subplots(2, 3, figsize=(14, 7.5))
+    for j, u in enumerate(["607", "606", "501"]):
+        g = T[(T.unit.astype(str) == u) & (T.window == 0)]; bt = g.loc[g.train_rmse.idxmin()]; bo = g.loc[g.test_rmse.idxmin()]
+        base = g.loc[np.isclose(g[a1], DEF[a1]) & np.isclose(g[a2], DEF[a2])].iloc[0]
+        for i, (col, ttl) in enumerate([("train_rmse", "학습 RMSE (12/21~23)"), ("test_rmse", "검증 RMSE (12/27~)")]):
+            P = g.pivot_table(index=a2, columns=a1, values=col); a = ax[i, j]
+            m = a.pcolormesh(P.columns, np.arange(len(P.index)), P.values, cmap="Blues_r", shading="nearest")
+            a.set_yticks(np.arange(len(P.index))); a.set_yticklabels([f"{v:g}" for v in P.index]); fig.colorbar(m, ax=a, fraction=.046)
+            yi = lambda v: list(P.index).index(v)
+            a.plot(bt[a1], yi(bt[a2]), "o", ms=9, mfc="none", mec="#f47230", mew=2, label=f"3일로 고른 값 (검증 {bt.test_rmse:.3f})")
+            a.plot(bo[a1], yi(bo[a2]), "x", ms=9, color="#191919", mew=2, label=f"검증 최선 ({bo.test_rmse:.3f})")
+            a.plot(DEF[a1], yi(DEF[a2]), "s", ms=7, mfc="none", mec="#666666", mew=1.5, label=f"기본값 (검증 {base.test_rmse:.3f})")
+            a.set_title(f"{u}호 {ttl}", loc="left", fontsize=9.5); a.set_xlabel(a1); a.set_ylabel(a2)
+            if i == 0: a.legend(frameon=True, fontsize=7, loc="lower left")
+    fig.suptitle(f"{a1} + {a2} 함께 맞춤 (값마다 λ 다시 맞춤)", fontsize=11); fig.tight_layout()
+    fig.savefig(OUT / f"fig_{a1}_{a2}.png", dpi=130); plt.close(fig)
+
+
 def refine(vals, best):
     v = np.sort(np.unique(vals)); k = int(np.searchsorted(v, best)); lo, hi = v[max(k - 1, 0)], v[min(k + 1, len(v) - 1)]
     return np.linspace(lo, hi, 9)
@@ -157,7 +179,7 @@ if __name__ == "__main__":
         LAMS = LAMS_WIDE if "eps_i" in names else np.round(np.linspace(0.04, 0.16, 15), 4)
         with Pool(4) as pool:
             for u in UNITS:
-                grids = [np.unique(np.r_[GRID[nm], DEF[nm]]) for nm in names]
+                grids = [np.unique(np.r_[(GRID2 if len(names) > 1 and nm in GRID2 else GRID)[nm], DEF[nm]]) for nm in names]
                 combos = [(u, {**DEF, **dict(zip(names, v))}) for v in itertools.product(*grids)]
                 R = evaluate(pool, combos)
                 if len(names) == 1:                                     # 학습 최소 주변 촘촘히
@@ -181,3 +203,5 @@ if __name__ == "__main__":
         pd.set_option("display.width", 250); print(S.round(4).to_string(index=False), flush=True)
         if len(names) == 1:
             plot(names[0], T)
+        else:
+            plot2(names, T)
