@@ -59,9 +59,41 @@ def responses(args):
     return unit, lam, np.vstack([q0, phi_i, phi_o, M[0], M[1]]), g, w.u_value(L, hi, ho)
 
 
-def fit_at(R, g, qm, mask, B, cfix=None):
+GAP_PEN, AFTER_PEN, AFTER_MIN = 1e-4, 0.1, 24 * 60   # 빈 구간 매듭 벌점 배율, 빈 구간 뒤 하루 매듭 벌점 배율
+
+
+def solve_w(X, y, mask, B, alpha, pen, zm, cfix=None):
+    """cd.solve 와 같되 매듭마다 벌점 배율 pen, 평균 0 조건은 zm 인 매듭만."""
+    K = B.shape[1]; m = mask.sum(); p = X.shape[1]
+    A = X[mask] / np.sqrt(m); r = y[mask] / np.sqrt(m); G = A.T @ A; h = A.T @ r
+    G[4:, 4:] += np.diag(pen * alpha / K)
+    wgt = np.where(zm, B[mask].mean(0), 0.0); cv = np.zeros(p); cv[4:] = wgt / wgt.sum() * 1e3; G += np.outer(cv, cv)
+    cases = [cfix] if cfix is not None else [(fi, fo) for fi in (None, -cd.SPEC, cd.SPEC) for fo in (None, -cd.SPEC, cd.SPEC)]
+    best, bx = np.inf, None
+    for fi, fo in cases:
+        fixed = {j: v for j, v in ((0, fi), (1, fo)) if v is not None}; fr = [j for j in range(p) if j not in fixed]
+        x = np.zeros(p)
+        for j, v in fixed.items(): x[j] = v
+        hf = h[fr] - (G[np.ix_(fr, list(fixed))] @ np.array(list(fixed.values())) if fixed else 0)
+        x[fr] = np.linalg.solve(G[np.ix_(fr, fr)], hf)
+        if abs(x[0]) > cd.SPEC + 1e-9 or abs(x[1]) > cd.SPEC + 1e-9: continue
+        obj = x @ G @ x - 2 * h @ x
+        if obj < best: best, bx = obj, x
+    return bx
+
+
+def fit_at(R, g, qm, mask, B, cfix=None, gap=None):
     X = cd.design(R, g, B)
-    x = cd.solve(X, qm - R[0], mask, B, ALPHA) if cfix is None else solve(X, qm - R[0], mask, [(4, B, ALPHA)], cfix=cfix)
+    if gap is not None and gap.any():
+        # 실내 온도 빈 구간: 그 구간 q 도 맞춤에 넣고, 그 구간 δ 는 벌점 거의 없이 (모델 역산과 같음), 평균 0 조건에서 뺀다.
+        # 빈 구간 뒤 하루는 벽이 빈 구간 온도를 기억하므로 δ 벌점을 줄여 함께 맞춘다.
+        i = np.where(gap)[0]; after = np.zeros_like(gap); after[i[-1] + 1:i[-1] + 1 + AFTER_MIN] = True
+        free = B[gap].sum(0) > 0; semi = (B[after].sum(0) > 0) & ~free
+        pen = np.where(free, GAP_PEN, np.where(semi, AFTER_PEN, 1.0))
+        fm = mask | (gap & (np.arange(len(qm)) >= cf.SKIP))
+        x = solve_w(X, qm - R[0], fm, B, ALPHA, pen, ~free, cfix)
+    else:
+        x = cd.solve(X, qm - R[0], mask, B, ALPHA) if cfix is None else solve(X, qm - R[0], mask, [(4, B, ALPHA)], cfix=cfix)
     return x, R[0] + X @ x
 
 
@@ -105,9 +137,10 @@ def make(unit, res, cfix=None):
     assert ((dts > 30) & (dts < 120)).all(), "1분 간격에서 크게 벗어난 곳이 있음"     # 모델과 VOLTRA 모두 한 줄 = 1분으로 본다
     B = cd.basis(n, KNOT * 60)
     rs = sorted([r for r in res if r[0] == unit], key=lambda r: r[1])
-    rm = np.array([np.sqrt(np.mean((fit_at(R, g, qm, mask, B, cfix)[1] - qm)[mask] ** 2)) for _, _, R, g, _ in rs])
+    gap = d.ti_filled.values
+    rm = np.array([np.sqrt(np.mean((fit_at(R, g, qm, mask, B, cfix, gap)[1] - qm)[mask] ** 2)) for _, _, R, g, _ in rs])
     lam, _, edge = parabola(cd.LAMS, rm)
-    _, _, R, g, U = responses((unit, lam)); x, qfit = fit_at(R, g, qm, mask, B, cfix); delta = B @ x[4:]
+    _, _, R, g, U = responses((unit, lam)); x, qfit = fit_at(R, g, qm, mask, B, cfix, gap); delta = B @ x[4:]
     Ti, To = cd.smooth(d.Ti.values), cd.smooth(d.To.values); TI = Ti + x[0] + delta; TO = To + x[1]
     L = layers(1.0, lam)
     ra = w.simulate(L, TI, TO, hci=HCI, hco=HCO, cells=w.VOLTRA_CELLS)
@@ -144,7 +177,7 @@ def make(unit, res, cfix=None):
   HO_{unit}.fht : 실외 대류계수 {HCO} W/m²K (고정)
   복사온도는 공기온도를 따라감 (원본 .vtr 의 trfu=T01/T02 그대로). 일사 없음 (solz=0).
 벽: wall_{unit}_opt.vtr, 단열재(네 번째 재료) λ = {lam:.6f} W/mK  ->  U = {U:.3f} W/m²K
-{"실내 온도 빈 구간 (ti_filled=1, " + t[d.ti_filled.values][0].strftime("%m/%d %H:%M") + " ~ " + t[d.ti_filled.values][-1].strftime("%m/%d %H:%M") + "): 실측 q, To 로 벽 모델을 거꾸로 풀어 복원한 값 (src/fill_ti.py, 가림 검증 오차 약 0.1 K). 맞춤과 비교에서는 뺌." + chr(10) if d.ti_filled.any() else ""}초기 상태: 첫 시각 경계조건의 정상상태 (VOLTRA 기본과 같음). 비교 시작: {t[comp][0]:%Y-%m-%d %H:%M} (그 전은 초기 상태 영향이 남는 예열 구간).
+{"실내 온도 빈 구간 (ti_filled=1, " + t[d.ti_filled.values][0].strftime("%m/%d %H:%M") + " ~ " + t[d.ti_filled.values][-1].strftime("%m/%d %H:%M") + "): 기준선은 벽 모델 역산 값 (src/fill_ti.py, 가림 검증 오차 약 0.1 K). 그 위의 δ 는 이 구간 실측 q 로 벌점 없이, 구간 뒤 하루는 벌점을 줄여 함께 맞춤. 비교에서는 뺌." + chr(10) if d.ti_filled.any() else ""}초기 상태: 첫 시각 경계조건의 정상상태 (VOLTRA 기본과 같음). 비교 시작: {t[comp][0]:%Y-%m-%d %H:%M} (그 전은 초기 상태 영향이 남는 예열 구간).
 맞춤에 쓴 구간: {"λ 와 δ 는 비교 구간, 상수 보정은 측정 전체 (센서 오차는 측정 내내 같다고 봄)" if unit in PERIOD else "계산 기간 전체 (첫 3시간 제외)"}
 
 expected_wall1d.csv (1차원 모델 기대값)
