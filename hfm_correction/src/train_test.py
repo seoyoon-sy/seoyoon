@@ -3,6 +3,7 @@
 학습 기간: 첫 6일 안의 N일 창 (N = 1..6, 시작일 0..6-N 모두).
 비교하는 방법 (모두 학습 기간에서만 구함):
   avg   : ISO 9869 평균법 U = Σq / Σ(Ti-To), 예측 q = U (Ti-To)   (정상상태, 동적 모델 없음)
+  avg_sim: 평균법 U 가 나오도록 λ 를 역산해 동적 모델로 예측 (λ 를 열류에 맞추지 않음, 초기 모드만 맞춤)
   lam   : 동적 모델 + λ 만 (오프셋 0)
   off   : 동적 모델 + λ + 실내·실외 오프셋 (±0.3 K, 공기 + 복사)
   off_x : (606 만) 실외 오프셋은 같은 날짜 607 학습값을 그대로 쓰고 실내 오프셋과 λ 만 구함 (복도 센서 공유)
@@ -57,6 +58,14 @@ def run(u, Rs, qm, train, test, kind, modes, co=None):
     return q, dict(lam=lam, lam_edge=edge, U=U, c_i=c[0], c_o=c[1])
 
 
+def run_fixed(Rs, qm, train, lam, modes):
+    """λ 를 정해 두고 (이웃 격자 선형 보간) 초기 모드만 맞춰 예측."""
+    L = Rs["lam"]; edge = bool(lam < L[0] or lam > L[-1]); lam = float(np.clip(lam, L[0], L[-1]))
+    k = int(np.clip(np.searchsorted(L, lam) - 1, 0, len(L) - 2)); f = (lam - L[k]) / (L[k + 1] - L[k])
+    q = (1 - f) * predict(Rs["R"][k], qm, train, "lam", modes)[0] + f * predict(Rs["R"][k + 1], qm, train, "lam", modes)[0]
+    return q, dict(lam=lam, lam_edge=edge, U=(1 - f) * Rs["U"][k] + f * Rs["U"][k + 1], c_i=0.0, c_o=0.0)
+
+
 def score(q, qm, m):
     r = np.where(m, q - qm, np.nan)
     return dict(rmse=float(np.sqrt(np.nanmean(r ** 2))), rmse_1h=float(np.nanstd(pd.Series(r).rolling(60, center=True, min_periods=30).mean())),
@@ -79,10 +88,14 @@ if __name__ == "__main__":
             elif N == "all6": train, modes = mask & (day < TEST0), True
             else: train, modes = mask & (day >= s0) & (day < s0 + N), s0 < 2
             if train.sum() < 600: continue
-            kinds = ["off"] if N == "oracle" else ["avg", "lam", "off"] + (["off_x"] if u == "606" and (N, s0) in co607 else [])
+            kinds = ["off"] if N == "oracle" else ["avg", "avg_sim", "lam", "off"] + (["off_x"] if u == "606" and (N, s0) in co607 else [])
             for kind in kinds:
                 if kind == "avg":
                     Ua = qm[train].sum() / dT[train].sum(); q = Ua * dT; info = dict(lam=np.nan, lam_edge=False, U=Ua, c_i=0.0, c_o=0.0)
+                elif kind == "avg_sim":
+                    Ua = qm[train].sum() / dT[train].sum()
+                    q, info = run_fixed(Rs, qm, train, float(np.interp(Ua, Rs["U"], Rs["lam"], left=-1, right=9)), modes)
+                    info["U_avg"] = Ua
                 else:
                     q, info = run(u, Rs, qm, train, test, kind, modes, co607.get((N, s0)))
                 if u == "607" and kind == "off": co607[(N, s0)] = info["c_o"]
