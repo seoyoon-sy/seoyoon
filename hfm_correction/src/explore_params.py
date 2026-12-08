@@ -95,12 +95,36 @@ def evaluate(pool, combos):
     return pool.map(final, fin)
 
 
+def plot(nm, T):
+    import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+    from matplotlib.ticker import ScalarFormatter, NullFormatter
+    plt.rcParams["font.family"] = "WenQuanYi Zen Hei"; plt.rcParams["axes.unicode_minus"] = False
+    fig, ax = plt.subplots(1, 3, figsize=(14, 3.8))
+    for a, u in zip(ax, ["607", "606", "501"]):
+        g = T[T.unit.astype(str) == u].sort_values(nm); bt = g.loc[g.train_rmse.idxmin()]
+        a.plot(g[nm], g.train_rmse, "o-", ms=3, color="#257de0", label="학습 3일 RMSE")
+        a.plot(g[nm], g.test_rmse, "o-", ms=3, color="#f47230", label="검증 RMSE")
+        a.axvline(DEF[nm], color="#666666", lw=.8, ls="--"); a.axvline(bt[nm], color="#257de0", lw=.8, ls=":")
+        a.set_title(f"{u}호  (3일로 고른 값 {bt[nm]:.3g}: 검증 {bt.test_rmse:.3f}, 기본값 검증 "
+                    f"{g.loc[np.isclose(g[nm], DEF[nm]), 'test_rmse'].iloc[0]:.3f})", loc="left", fontsize=9.5)
+        if nm in ("hci", "hco", "cap_in", "cap_out", "lamb_in"):
+            a.set_xscale("log"); a.xaxis.set_major_formatter(ScalarFormatter()); a.xaxis.set_minor_formatter(NullFormatter())
+            a.set_xticks([x for x in (0.25, 0.5, 1, 2, 4, 8, 16, 32) if g[nm].min() * 0.99 <= x <= g[nm].max() * 1.01])
+        a.set_xlabel(nm); a.grid(alpha=.25); a.legend(frameon=False, fontsize=8)
+    ax[0].set_ylabel("RMSE, W/m²"); fig.suptitle(f"{nm}: 값마다 λ 를 다시 맞춤 (회색 점선 = 기본값, 파란 점선 = 3일로 고른 값)", fontsize=11)
+    fig.tight_layout(); fig.savefig(OUT / f"fig_{nm}.png", dpi=130); plt.close(fig)
+
+
 def refine(vals, best):
     v = np.sort(np.unique(vals)); k = int(np.searchsorted(v, best)); lo, hi = v[max(k - 1, 0)], v[min(k + 1, len(v) - 1)]
     return np.linspace(lo, hi, 9)
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "plot":
+        for nm in sys.argv[2:]:
+            plot(nm, pd.read_csv(OUT / f"{nm}.csv"))
+        sys.exit()
     for spec in sys.argv[1:]:
         names = spec.split(","); rows = []
         with Pool(4) as pool:
@@ -125,14 +149,4 @@ if __name__ == "__main__":
         S = pd.DataFrame(S); S.to_csv(OUT / f"{spec.replace(',', '_')}_best.csv", index=False)
         pd.set_option("display.width", 250); print(S.round(4).to_string(index=False), flush=True)
         if len(names) == 1:
-            import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-            plt.rcParams["font.family"] = "WenQuanYi Zen Hei"; plt.rcParams["axes.unicode_minus"] = False
-            fig, ax = plt.subplots(1, 3, figsize=(14, 3.8)); nm = names[0]
-            for a, (u, g) in zip(ax, T.groupby("unit", sort=False)):
-                a.plot(g[nm], g.train_rmse, "o-", ms=3, color="#257de0", label="학습 3일 RMSE")
-                a.plot(g[nm], g.test_rmse, "o-", ms=3, color="#f47230", label="검증 RMSE")
-                a.axvline(DEF[nm], color="#666666", lw=.8, ls="--"); a.set_title(f"{u}호", loc="left"); a.set_xlabel(nm)
-                if nm in ("hci", "hco", "cap_in", "cap_out", "lamb_in"): a.set_xscale("log")
-                a.grid(alpha=.25); a.legend(frameon=False, fontsize=8)
-            ax[0].set_ylabel("RMSE, W/m²"); fig.suptitle(f"{nm}: 값마다 λ 를 다시 맞춤 (점선 = 기본값)", fontsize=11)
-            fig.tight_layout(); fig.savefig(OUT / f"fig_{nm}.png", dpi=130); plt.close(fig)
+            plot(names[0], T)
