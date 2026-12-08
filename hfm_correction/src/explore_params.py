@@ -11,6 +11,8 @@
   lamb_in 실내측 벽돌 열전도율 배수 (기본 1)
   lag_q   열류계 응답 지연: 모델 열류에 1차 지연 τ 분 (기본 0). 열류계 판과 접촉층의 열용량
   tr_lag  실내 복사온도 = 실내 공기온도의 1차 지연 τ 분 (기본 0 = 공기온도와 같음). 방의 다른 벽·가구 표면은 공기보다 늦게 데워짐
+  ti_off  실내 온도 상수 오프셋 K (공기 + 복사, 센서 오차)
+  to_off  실외(복도) 온도 상수 오프셋 K (공기 + 복사)
   tr_off  실내 복사온도만 상수 오프셋 K (실내 환경온도 = 공기·복사 가중 평균이 공기온도와 다름)
   tr_shift 실내 복사온도만 시간 이동 분 (- = 공기온도보다 앞섬, 바닥 난방 복사). 대류 쪽 공기온도는 그대로
   shift_ti 실내 온도 시간 이동 분 (+ 면 측정 Ti 를 늦춤, 기본 0). 실내 온도 센서 위치·응답 차이
@@ -29,11 +31,11 @@ from calibrate_cap import parabola
 OUT = Path(__file__).resolve().parents[1] / "results/explore"; OUT.mkdir(parents=True, exist_ok=True)
 UNITS = ["607", "606", "501"]; TRAIN_DAYS = 3; TEST0 = 6.0
 LAMS = np.round(np.linspace(0.04, 0.16, 15), 4)
-DEF = dict(eps_i=0.9, hci=1.7, hco=4.2, cap_in=1.0, cap_out=1.0, lamb_in=1.0, lag_q=0.0, shift_ti=0.0, tr_lag=0.0, tr_shift=0.0, tr_off=0.0)
+DEF = dict(eps_i=0.9, hci=1.7, hco=4.2, cap_in=1.0, cap_out=1.0, lamb_in=1.0, lag_q=0.0, shift_ti=0.0, tr_lag=0.0, tr_shift=0.0, tr_off=0.0, ti_off=0.0, to_off=0.0)
 GRID = dict(eps_i=np.round(np.r_[0.05, np.arange(0.1, 1.001, 0.05)], 3), hci=np.round(np.geomspace(0.3, 12, 22), 3), hco=np.round(np.geomspace(0.5, 40, 22), 3),
             cap_in=np.round(np.geomspace(0.25, 4, 21), 3), cap_out=np.round(np.geomspace(0.25, 4, 21), 3),
             lamb_in=np.round(np.geomspace(0.3, 3, 21), 3), lag_q=np.array([0, 2, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150, 180.]),
-            shift_ti=np.arange(-90, 91, 10.), tr_off=np.round(np.arange(-3, 3.01, 0.25), 2), tr_shift=np.arange(-180, 181, 15.), tr_lag=np.array([0, 10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720.]))
+            shift_ti=np.arange(-90, 91, 10.), tr_off=np.round(np.arange(-3, 3.01, 0.25), 2), ti_off=np.round(np.arange(-1.5, 1.51, 0.1), 2), to_off=np.round(np.arange(-1.5, 1.51, 0.1), 2), tr_shift=np.arange(-180, 181, 15.), tr_lag=np.array([0, 10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720.]))
 _D = {}
 
 
@@ -67,7 +69,7 @@ def shift(x, m):
 
 def sim(u, p, lam):
     """λ 하나: 학습 기간에서 모드를 맞춘 예측 q, 학습 SSE, U."""
-    Ti, To, qm, tr, te, mask = data(u); n = len(Ti); z = np.zeros(n); L = build(p, lam); Tis = shift(Ti, p["shift_ti"])
+    Ti, To, qm, tr, te, mask = data(u); n = len(Ti); z = np.zeros(n); L = build(p, lam); Tis = shift(Ti, p["shift_ti"]) + p["ti_off"]; To = To + p["to_off"]
     Tri = shift(lag(Tis, p["tr_lag"]), p["tr_shift"]) + p["tr_off"] if (p["tr_lag"] > 0 or p["tr_shift"] != 0 or p["tr_off"] != 0) else None
     b = w.simulate(L, Tis, To, hci=p["hci"], hco=p["hco"], eps_i=p["eps_i"], Tri=Tri); hi, ho = b["hi_tot"].mean(), b["ho_tot"].mean()
     tau, V = w.modes(L, hi, ho); hrb = b["hri"].mean() / p["eps_i"]
