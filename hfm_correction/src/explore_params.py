@@ -31,6 +31,7 @@ from calibrate_cap import parabola
 OUT = Path(__file__).resolve().parents[1] / "results/explore"; OUT.mkdir(parents=True, exist_ok=True)
 UNITS = ["607", "606", "501"]; TRAIN_DAYS = 3; TEST0 = 6.0; WIN = [0, 1, 2, 3]
 LAMS = np.round(np.linspace(0.04, 0.16, 15), 4)
+LAMS_WIDE = np.round(np.r_[np.linspace(0.04, 0.16, 15), np.linspace(0.18, 0.40, 12)], 4)   # 실내 방사율이 아주 낮을 때 (표면 열전달이 작아 λ 가 커짐)
 DEF = dict(eps_i=0.9, hci=1.7, hco=4.2, cap_in=1.0, cap_out=1.0, lamb_in=1.0, lag_q=0.0, shift_ti=0.0, tr_lag=0.0, tr_shift=0.0, tr_off=0.0, ti_off=0.0, to_off=0.0)
 GRID = dict(eps_i=np.round(np.r_[0.05, np.arange(0.1, 1.001, 0.05)], 3), hci=np.round(np.geomspace(0.3, 12, 22), 3), hco=np.round(np.geomspace(0.5, 40, 22), 3),
             cap_in=np.round(np.geomspace(0.25, 4, 21), 3), cap_out=np.round(np.geomspace(0.25, 4, 21), 3),
@@ -153,6 +154,7 @@ if __name__ == "__main__":
         sys.exit()
     for spec in sys.argv[1:]:
         names = spec.split(","); rows = []
+        LAMS = LAMS_WIDE if "eps_i" in names else np.round(np.linspace(0.04, 0.16, 15), 4)
         with Pool(4) as pool:
             for u in UNITS:
                 grids = [np.unique(np.r_[GRID[nm], DEF[nm]]) for nm in names]
