@@ -17,6 +17,8 @@
   tr_shift 실내 복사온도만 시간 이동 분 (- = 공기온도보다 앞섬, 바닥 난방 복사). 대류 쪽 공기온도는 그대로
   to_lag  복도 온도(공기 + 복사) 1차 지연 τ 분 (기본 0)
   tro_lag 복도 쪽 복사온도만 1차 지연 τ 분 (기본 0 = 공기온도와 같음). 복도의 다른 벽·바닥이 공기보다 늦게 데워짐
+  ti_gain 실내 온도(공기 + 복사) 기울기: Ti + g (Ti - gain_ref). 센서 온도보다 벽 앞 온도가 더 크게 오르내림
+  tr_gain 실내 복사온도만 기울기: Tr = Ti + g (Ti - gain_ref). 바닥 난방을 세게 틀어 방이 따뜻할수록 바닥 표면이 공기보다 훨씬 뜨거움
   shift_ti 실내 온도 시간 이동 분 (+ 면 측정 Ti 를 늦춤, 기본 0). 실내 온도 센서 위치·응답 차이
 실행: python src/explore_params.py 변수[,변수2] [...]    결과: results/explore/<변수>.csv, fig_<변수>.png"""
 import sys, itertools
@@ -34,7 +36,7 @@ OUT = Path(__file__).resolve().parents[1] / "results/explore"; OUT.mkdir(parents
 UNITS = ["607", "606", "501"]; TRAIN_DAYS = 3; TEST0 = 6.0; WIN = [0, 1, 2, 3]
 LAMS = np.round(np.linspace(0.04, 0.16, 15), 4)
 LAMS_WIDE = np.round(np.r_[np.linspace(0.04, 0.16, 15), np.linspace(0.18, 0.40, 12)], 4)   # 실내 방사율이 아주 낮을 때 (표면 열전달이 작아 λ 가 커짐)
-DEF = dict(eps_i=0.9, hci=1.7, hco=4.2, cap_in=1.0, cap_out=1.0, lamb_in=1.0, lag_q=0.0, shift_ti=0.0, tr_lag=0.0, tr_shift=0.0, tr_off=0.0, ti_off=0.0, to_off=0.0, to_lag=0.0, tro_lag=0.0)
+DEF = dict(eps_i=0.9, hci=1.7, hco=4.2, cap_in=1.0, cap_out=1.0, lamb_in=1.0, lag_q=0.0, shift_ti=0.0, tr_lag=0.0, tr_shift=0.0, tr_off=0.0, ti_off=0.0, to_off=0.0, to_lag=0.0, tro_lag=0.0, ti_gain=0.0, tr_gain=0.0, gain_ref=0.0)
 GRID = dict(eps_i=np.round(np.r_[0.05, np.arange(0.1, 1.001, 0.05)], 3), hci=np.round(np.geomspace(0.3, 12, 22), 3), hco=np.round(np.geomspace(0.5, 40, 22), 3),
             cap_in=np.round(np.geomspace(0.25, 4, 21), 3), cap_out=np.round(np.geomspace(0.25, 4, 21), 3),
             lamb_in=np.round(np.geomspace(0.3, 3, 21), 3), lag_q=np.array([0, 2, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150, 180.]),
@@ -76,8 +78,9 @@ def shift(x, m):
 def sim(u, p, lam):
     """λ 하나: 기본 열류 q0, 초기 모드 열류 X, U."""
     Ti, To, qm, trs, te, mask = data(u); n = len(Ti); z = np.zeros(n); L = build(p, lam)
-    Tis = shift(Ti, p["shift_ti"]) + p["ti_off"]; To = lag(To + p["to_off"], p["to_lag"])
-    Tri = shift(lag(Tis, p["tr_lag"]), p["tr_shift"]) + p["tr_off"] if (p["tr_lag"] > 0 or p["tr_shift"] != 0 or p["tr_off"] != 0) else None
+    Tis = shift(Ti, p["shift_ti"]) + p["ti_off"] + p["ti_gain"] * (Ti - p["gain_ref"]); To = lag(To + p["to_off"], p["to_lag"])
+    Tri = (shift(lag(Tis, p["tr_lag"]), p["tr_shift"]) + p["tr_off"] + p["tr_gain"] * (Tis - p["gain_ref"])
+           if (p["tr_lag"] > 0 or p["tr_shift"] != 0 or p["tr_off"] != 0 or p["tr_gain"] != 0) else None)
     Tro = lag(To, p["tro_lag"]) if p["tro_lag"] > 0 else None
     b = w.simulate(L, Tis, To, hci=p["hci"], hco=p["hco"], eps_i=p["eps_i"], Tri=Tri, Tro=Tro); hi, ho = b["hi_tot"].mean(), b["ho_tot"].mean()
     tau, V = w.modes(L, hi, ho); hrb = b["hri"].mean() / p["eps_i"]
