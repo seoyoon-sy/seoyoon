@@ -66,7 +66,7 @@ def score(q, u, wi):
                 test_rmse_1h=float(h), test_bias=float(np.mean(r[te])))
 
 
-COL = {"meas": "#191919", "hfm": "#00b894", "lam": "#257de0", "tr_shift": "#f47230", "shift_ti": "#6a4ce2", "cap_in": "#c98a00", "ti_off": "#888888"}
+COL = {"meas": "#191919", "hfm": "#00b894", "lam": "#257de0", "tr_shift": "#f47230", "shift_ti": "#6a4ce2", "cap_in": "#c98a00", "ti_off": "#888888", "tr_cap": "#c2185b"}
 
 
 def _plt():
