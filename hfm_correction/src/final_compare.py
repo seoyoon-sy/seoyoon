@@ -22,10 +22,25 @@ TRAINS = [3, 7]; TEST0 = 7.0
 LAMS = np.round(np.linspace(0.04, 0.16, 15), 4)
 VARS = dict(tr_shift=np.arange(-180, 1, 15.), ti_off=np.round(np.arange(-1.5, 1.51, 0.25), 2),
             shift_ti=np.arange(-120, 31, 10.), cap_in=np.round(np.geomspace(0.25, 4, 17), 3))
-CASES = ["hfm", "lam", "ti_off", "tr_shift", "shift_ti", "cap_in"]
+COMBO = dict(tr_cap=("tr_shift", np.arange(-120, 1, 15.), "cap_in", np.array([0.35, 0.45, 0.55, 0.7, 0.85, 1.0, 1.2])))   # 두 변수 함께
+CASES = ["hfm", "lam", "ti_off", "tr_shift", "shift_ti", "cap_in", "tr_cap"]
 CNAME = {"hfm": "열류계법 U → λ 역산", "lam": "λ 보정", "ti_off": "λ + 실내온도 오프셋", "tr_shift": "λ + 복사온도 시간 이동",
-         "shift_ti": "λ + 실내온도 시간 이동", "cap_in": "λ + 안쪽 층 열용량"}
+         "shift_ti": "λ + 실내온도 시간 이동", "cap_in": "λ + 안쪽 층 열용량",
+         "tr_cap": "λ + 복사온도 시간 이동 + 안쪽 층 열용량"}
 UNIT_OF = dict(tr_shift="분", shift_ti="분", ti_off=" K", cap_in="배")
+
+
+def params(case, s):
+    """요약 줄 s 의 값 → 모델 변수."""
+    if case in VARS: return {**ep.DEF, case: float(s.value)}
+    if case in COMBO: a, _, b, _ = COMBO[case]; return {**ep.DEF, a: float(s.value), b: float(s.value2)}
+    return {**ep.DEF}
+
+
+def vlabel(case, s):
+    if case in UNIT_OF: return f", {s.value:+g}{UNIT_OF[case]}"
+    if case == "tr_cap": return f", {s.value:+g}분, 열용량 {s.value2:g}배"
+    return ""
 
 
 def prep():
@@ -72,7 +87,7 @@ def plot_flux(N, P, S, keys, fname):
             lab = "실측" if k == "meas" else CNAME[k]
             if k != "meas":
                 s = S[(S.unit == u) & (S.train_days == N) & (S.case == k)].iloc[0]
-                lab += f"  U {s.U:.3f}, λ {s.lam:.3f}" + (f", {s.value:+g}{UNIT_OF[k]}" if k in UNIT_OF else "") + f"  →  검증 RMSE {s.test_rmse:.2f}"
+                lab += f"  U {s.U:.3f}, λ {s.lam:.3f}" + vlabel(k, s) + f"  →  검증 RMSE {s.test_rmse:.2f}"
             a.plot(df.index, df[k], color=COL[k], lw=1.7 if k == "meas" else 1.2, label=lab, zorder=3 if k == "meas" else 2)
         top = np.nanmax(df[keys].values)
         a.text(d.index[0] + pd.Timedelta(hours=3), top, f"학습 {N}일", fontsize=9, color="#1757ac", va="top")
@@ -88,8 +103,9 @@ def plot_flux(N, P, S, keys, fname):
 def plot_summary(S):
     matplotlib, plt = _plt()
     NM = {"hfm": "열류계법 U\n→ λ 역산", "lam": "λ 보정", "ti_off": "+ 실내온도\n오프셋", "tr_shift": "+ 복사온도\n시간 이동",
-          "shift_ti": "+ 실내온도\n시간 이동", "cap_in": "+ 안쪽 층\n열용량"}
-    fig, ax = plt.subplots(2, 3, figsize=(16, 8))
+          "shift_ti": "+ 실내온도\n시간 이동", "cap_in": "+ 안쪽 층\n열용량",
+          "tr_cap": "+ 복사온도 이동\n+ 열용량"}
+    fig, ax = plt.subplots(2, 3, figsize=(18, 8))
     for j, u in enumerate(ep.UNITS):
         for i, (col, yl) in enumerate([("test_rmse", "검증 RMSE, W/m²"), ("U", "U, W/m²K")]):
             a = ax[i, j]; x = np.arange(len(CASES))
@@ -110,20 +126,20 @@ def rolling(S, N=3):
     """학습 N일 경우의 열류계법 롤링 U: 측정 그대로 vs 모델 열 저장분을 뺀 q (실내 환경온도 차)."""
     import rolling_u as ru
     matplotlib, plt = _plt(); rows = []
-    keys = ["raw", "lam", "tr_shift", "shift_ti", "cap_in"]
+    keys = ["raw", "lam", "tr_shift", "shift_ti", "cap_in", "tr_cap"]
     NAME = {"raw": "측정 그대로 (q / 공기온도 차)", "lam": "λ 보정: 저장분 뺀 q", "tr_shift": "+ 복사온도 시간 이동",
-            "shift_ti": "+ 실내온도 시간 이동", "cap_in": "+ 안쪽 층 열용량"}
+            "shift_ti": "+ 실내온도 시간 이동", "cap_in": "+ 안쪽 층 열용량", "tr_cap": "+ 복사온도 이동 + 열용량"}
     C = {**COL, "raw": "#191919"}
     fig, ax = plt.subplots(2, 3, figsize=(15, 7.5), sharex="col")
     for j, u in enumerate(ep.UNITS):
         d = mv.get(u, True)[0]; t = d.index
         for k in keys:
             s = S[(S.unit == u) & (S.train_days == N) & (S.case == ("lam" if k == "raw" else k))].iloc[0]
-            p = {**ep.DEF, **({k: float(s.value)} if k in VARS else {})}
+            p = params("lam" if k == "raw" else k, s)
             dT, qm, qs, U, mask = ru.series(u, p, float(s.lam))
             q, dd = (qm, ep.data(u)[0] - ep.data(u)[1]) if k == "raw" else (qs, dT)
             cum, r24 = ru.roll(q, dd, mask); st = ru.stats(cum, r24, mask)
-            rows.append(dict(unit=u, case=k, value=s.value if k in VARS else np.nan, lam=s.lam, U_model=U, **st))
+            rows.append(dict(unit=u, case=k, value=s.value if k != "raw" else np.nan, value2=s.get("value2", np.nan), lam=s.lam, U_model=U, **st))
             lab = NAME[k] + f"  (24h U 표준편차 {st['r24_std']:.3f})"
             ax[0, j].plot(t, cum, color=C[k], lw=1.6 if k == "raw" else 1.1, label=lab)
             ax[1, j].plot(t, r24, color=C[k], lw=1.6 if k == "raw" else 1.1)
@@ -148,13 +164,21 @@ if __name__ == "__main__":
     done = set(old["var"]); jobs = [(u, {**ep.DEF}, l, "lam", 0.0) for u in ep.UNITS for l in LAMS] if "lam" not in done else []
     jobs += [(u, {**ep.DEF, nm: float(v)}, l, nm, float(v)) for u in ep.UNITS for nm, G in VARS.items() if nm not in done
              for v in G if v != ep.DEF[nm] for l in LAMS]
+    for nm, (a, Ga, b, Gb) in COMBO.items():
+        if nm in done: continue
+        jobs += [(u, {**ep.DEF, a: float(va), b: float(vb)}, l, nm, float(va), float(vb)) for u in ep.UNITS for va in Ga for vb in Gb
+                 if not (va == ep.DEF[a] and vb == ep.DEF[b]) for l in LAMS]
     with Pool(4) as pool:
         R = pool.map(task, [j[:3] for j in jobs], chunksize=4)
-    new = pd.DataFrame([dict(unit=j[0], var=j[3], value=j[4], lam=j[2], U=r[1], **{f"sse{N}": r[0][k] for k, N in enumerate(TRAINS)}) for j, r in zip(jobs, R)])
+    new = pd.DataFrame([dict(unit=j[0], var=j[3], value=j[4], value2=j[5] if len(j) > 5 else np.nan, lam=j[2], U=r[1], **{f"sse{N}": r[0][k] for k, N in enumerate(TRAINS)}) for j, r in zip(jobs, R)])
     df = pd.concat([old, new]) if len(old) else new; df["unit"] = df.unit.astype(str)
     base = df[df["var"] == "lam"].copy()
     for nm in VARS:
         if not ((df["var"] == nm) & np.isclose(df.value, ep.DEF[nm])).any(): df = pd.concat([df, base.assign(var=nm, value=ep.DEF[nm])])
+    if "value2" not in df: df["value2"] = np.nan
+    for nm, (a, _, b, _) in COMBO.items():
+        if not ((df["var"] == nm) & np.isclose(df.value, ep.DEF[a]) & np.isclose(df.value2, ep.DEF[b])).any():
+            df = pd.concat([df, base.assign(var=nm, value=ep.DEF[a], value2=ep.DEF[b])])
     df.to_csv(OUT / "grid.csv", index=False)
     rows, P = [], {}
     for u in ep.UNITS:
@@ -175,6 +199,13 @@ if __name__ == "__main__":
                     if best is None or s < best[2]: best = (v, lam, s, edge)
                 v, lam, _, edge = best; p = {**ep.DEF, nm: v}; q, U = predict(u, p, lam, wi); P[(u, N)][nm] = q
                 rows.append(dict(unit=u, train_days=N, case=nm, value=v, lam=lam, lam_edge=edge, U=U, **score(q, u, wi)))
+            for nm, (va_, _, vb_, _) in COMBO.items():
+                G = df[(df.unit == u) & (df["var"] == nm)]; best = None
+                for (v1, v2), gv in G.groupby(["value", "value2"]):
+                    gv = gv.sort_values("lam"); lam, s, edge = parabola(gv.lam.values, gv[f"sse{N}"].values)
+                    if best is None or s < best[3]: best = (v1, v2, lam, s, edge)
+                v1, v2, lam, _, edge = best; q, U = predict(u, {**ep.DEF, va_: v1, vb_: v2}, lam, wi); P[(u, N)][nm] = q
+                rows.append(dict(unit=u, train_days=N, case=nm, value=v1, value2=v2, lam=lam, lam_edge=edge, U=U, **score(q, u, wi)))
             d = mv.get(u, True)[0]; m = ep.data(u)[5]
             pd.DataFrame({k: np.where(m, x, np.nan) for k, x in P[(u, N)].items()}, index=d.index).assign(
                 train=tr.astype(int), test=ep.data(u)[4].astype(int)).to_csv(OUT / f"pred_{u}_train{N}.csv", float_format="%.4f")
@@ -184,5 +215,6 @@ if __name__ == "__main__":
     for N in TRAINS:
         plot_flux(N, P, S, ["meas", "hfm", "lam", "tr_shift"], f"fig_flux_train{N}.png")
         plot_flux(N, P, S, ["meas", "tr_shift", "shift_ti", "cap_in"], f"fig_flux_train{N}_top3.png")
+        plot_flux(N, P, S, ["meas", "lam", "tr_shift", "tr_cap"], f"fig_flux_train{N}_combo.png")
     plot_summary(S)
     rolling(S)

@@ -3,6 +3,7 @@
   tr_shift : λ + 실내 복사온도 시간 이동. 복사온도 파일 TR_<세대>.fte 를 따로 넣음 (interior trfu=T03)
   shift_ti : λ + 실내 온도 시간 이동 (공기 + 복사 함께, TI 파일 자체를 이동)
   cap_in   : λ + 단열재 안쪽 층(실내측 벽돌 + 석고보드) 열용량 배수. 실내측 벽돌을 새 재료(colr=7)로 나누고 밀도를 곱함
+  tr_cap   : tr_shift + cap_in 함께
 입력 온도: Ti, To 튀는 값 보정 + 30분 평균. 검증 기간은 8일째(12/28 00:00 무렵)부터 끝까지.
 실행: python src/make_voltra_final.py    결과: data/voltra/final_<세대>_<경우>/, data/voltra/voltra_final_files.zip"""
 import sys, math, shutil, zipfile
@@ -13,10 +14,12 @@ import wall1d as w
 import calibrate_delta as cd
 import make_voltra_delta as mv
 import explore_params as ep
+import final_compare as fc
 
-VDIR = mv.VDIR; TEST0 = 7.0; CASES = ["lam", "tr_shift", "shift_ti", "cap_in"]
+VDIR = mv.VDIR; TEST0 = 7.0; CASES = ["lam", "tr_shift", "shift_ti", "cap_in", "tr_cap"]
 DESC = {"lam": "λ 만 보정 (기준)", "tr_shift": "λ + 실내 복사온도 시간 이동 (복사온도 파일 따로)",
-        "shift_ti": "λ + 실내 온도 시간 이동 (공기 + 복사 함께)", "cap_in": "λ + 단열재 안쪽 층(실내측 벽돌 + 석고보드) 열용량 배수"}
+        "shift_ti": "λ + 실내 온도 시간 이동 (공기 + 복사 함께)", "cap_in": "λ + 단열재 안쪽 층(실내측 벽돌 + 석고보드) 열용량 배수",
+        "tr_cap": "λ + 실내 복사온도 시간 이동 + 안쪽 층 열용량 배수"}
 
 
 def post_vtr(path, unit, tr=False, cap=None):
@@ -51,8 +54,8 @@ if __name__ == "__main__":
         Ti, To = cd.smooth(d.Ti.values), cd.smooth(d.To.values); days = math.ceil(n * mv.DT / 86400); t0 = t[0].strftime("%Y-%m-%d %H:%M:%S")
         for c in CASES:
             r = S[(S.unit == u) & (S.case == c)].iloc[0]; lam = float(r.lam); v = float(r.value)
-            p = {**ep.DEF, **({c: v} if c != "lam" else {})}
-            TI = ep.shift(Ti, p["shift_ti"]); TR = ep.shift(TI, p["tr_shift"]) if c == "tr_shift" else None
+            p = fc.params(c, r); v2 = float(r.value2) if c == "tr_cap" else np.nan
+            TI = ep.shift(Ti, p["shift_ti"]); TR = ep.shift(TI, p["tr_shift"]) if c in ("tr_shift", "tr_cap") else None
             L = ep.build(p, lam); b = w.simulate(L, TI, To, hci=mv.HCI, hco=mv.HCO, Tri=TR)
             U = w.u_value(L, b["hi_tot"].mean(), b["ho_tot"].mean())
             ra = w.simulate(L, TI, To, hci=mv.HCI, hco=mv.HCO, Tri=TR, cells=w.VOLTRA_CELLS)
@@ -71,14 +74,16 @@ if __name__ == "__main__":
                           "ti_filled": d.ti_filled.values.astype(int), "Ti_meas": d.Ti.values, "To_meas": d.To.values, "TI_input": TI, "TO_input": To,
                           "TR_input": TI if TR is None else TR, "q_meas": qm, "q_in_voltragrid": q, "Tsi_voltragrid": ra["Tsi"], "Tso_voltragrid": ra["Tso"]}
                          ).to_csv(o / "expected_wall1d.csv", index=False, float_format="%.5f")
-            s = dict(unit=u, case=c, value=v if c != "lam" else np.nan, lam=lam, U=U, rmse_train=e(train & comp), rmse_test=e(test),
+            s = dict(unit=u, case=c, value=v if c != "lam" else np.nan, value2=v2, lam=lam, U=U, rmse_train=e(train & comp), rmse_test=e(test),
                      bias_test=float(np.mean((q - qm)[test])))
             rows.append(s)
             extra = {"lam": "", "tr_shift": f"  TR_{u}.fte : 실내 복사온도 = 실내 온도를 {v:+g}분 이동 (- = 앞당김: 지금 복사온도 = {-v:g}분 뒤 공기온도)\n"
                                              f"               .vtr 의 interior 구역 trfu=T03, 함수 funt=6 (funr=T03, funn=TR_{u}.fte) 추가\n",
                      "shift_ti": f"  TI 파일 자체를 {v:+g}분 이동 (공기 + 복사 함께, 복사온도는 trfu=T02 그대로)\n",
                      "cap_in": f"  실내측 벽돌(blok=1, y 25~30)을 새 재료 colr=7 'cement brick inner' 로 나눔: 밀도 1700 × {v:g} = {1700 * v:.1f}\n"
-                               f"  석고보드 밀도 700 × {v:g} = {700 * v:.1f}  (열전도율은 그대로)\n"}[c]
+                               f"  석고보드 밀도 700 × {v:g} = {700 * v:.1f}  (열전도율은 그대로)\n",
+                     "tr_cap": f"  TR_{u}.fte : 실내 복사온도 = 실내 온도를 {v:+g}분 이동, interior trfu=T03 (funt=6 추가)\n"
+                               f"  실내측 벽돌을 새 재료 colr=7 로 나눔: 밀도 1700 × {v2:g} = {1700 * v2:.1f}, 석고보드 밀도 700 × {v2:g} = {700 * v2:.1f}\n"}[c]
             (o / "README.txt").write_text(f"""{u}호 VOLTRA 최종 비교 파일: {DESC[c]}
 
 값은 첫 3일(12/21 00:00 ~ 12/24 00:00, train=1) 열류로만 정함. 검증 기간은 8일째(12/28 00:00 무렵)부터 끝까지 (test=1).
