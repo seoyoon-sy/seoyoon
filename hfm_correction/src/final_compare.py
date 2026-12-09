@@ -84,7 +84,7 @@ def plot_flux(N, P, S, keys, fname):
         a.axvspan(d.index[0], d.index[0] + pd.Timedelta(days=N), color="#257de0", alpha=.08, lw=0)
         a.axvspan(d.index[0] + pd.Timedelta(days=TEST0), d.index[-1], color="#f47230", alpha=.06, lw=0)
         for k in keys:
-            lab = "실측" if k == "meas" else CNAME[k]
+            lab = "실측" if k == "meas" else CNAME[k] + (" (보정 없음, 기준)" if k == "hfm" else "")
             if k != "meas":
                 s = S[(S.unit == u) & (S.train_days == N) & (S.case == k)].iloc[0]
                 lab += f"  U {s.U:.3f}, λ {s.lam:.3f}" + vlabel(k, s) + f"  →  검증 RMSE {s.test_rmse:.2f}"
@@ -214,7 +214,7 @@ if __name__ == "__main__":
     pd.set_option("display.width", 220); print(S.round(4).to_string(index=False))
     for N in TRAINS:
         plot_flux(N, P, S, ["meas", "hfm", "lam", "tr_shift"], f"fig_flux_train{N}.png")
-        plot_flux(N, P, S, ["meas", "lam", "tr_shift", "cap_in"], f"fig_flux_train{N}_top.png")
-        plot_flux(N, P, S, ["meas", "lam", "tr_shift", "tr_cap"], f"fig_flux_train{N}_combo.png")
+        plot_flux(N, P, S, ["meas", "hfm", "tr_shift", "cap_in"], f"fig_flux_train{N}_top.png")
+        plot_flux(N, P, S, ["meas", "hfm", "tr_shift", "tr_cap"], f"fig_flux_train{N}_combo.png")
     plot_summary(S)
     rolling(S)

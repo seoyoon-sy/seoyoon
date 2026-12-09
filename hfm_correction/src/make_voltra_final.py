@@ -1,5 +1,6 @@
 """최종 추천 경우의 VOLTRA 파일: 첫 3일(12/21~12/23) 열류로만 정한 값 (results/final/summary.csv, train_days=3).
-  lam      : λ 만 보정 (기준)
+  hfm      : 열류계법 U 로 역산한 λ, 보정 없음 (비교 기준)
+  lam      : λ 만 보정
   tr_shift : λ + 실내 복사온도 시간 이동. 복사온도 파일 TR_<세대>.fte 를 따로 넣음 (interior trfu=T03)
   shift_ti : λ + 실내 온도 시간 이동 (공기 + 복사 함께, TI 파일 자체를 이동)
   cap_in   : λ + 단열재 안쪽 층(실내측 벽돌 + 석고보드) 열용량 배수. 실내측 벽돌을 새 재료(colr=7)로 나누고 밀도를 곱함
@@ -16,8 +17,8 @@ import make_voltra_delta as mv
 import explore_params as ep
 import final_compare as fc
 
-VDIR = mv.VDIR; TEST0 = 7.0; CASES = ["lam", "tr_shift", "cap_in", "tr_cap"]
-DESC = {"lam": "λ 만 보정 (기준)", "tr_shift": "λ + 실내 복사온도 시간 이동 (복사온도 파일 따로)",
+VDIR = mv.VDIR; TEST0 = 7.0; CASES = ["hfm", "lam", "tr_shift", "cap_in", "tr_cap"]
+DESC = {"hfm": "열류계법 U = Σq/Σ(Ti-To) (첫 3일) 가 나오도록 역산한 λ, 보정 없음 (비교 기준)", "lam": "λ 만 보정", "tr_shift": "λ + 실내 복사온도 시간 이동 (복사온도 파일 따로)",
         "shift_ti": "λ + 실내 온도 시간 이동 (공기 + 복사 함께)", "cap_in": "λ + 단열재 안쪽 층(실내측 벽돌 + 석고보드) 열용량 배수",
         "tr_cap": "λ + 실내 복사온도 시간 이동 + 안쪽 층 열용량 배수"}
 
@@ -77,7 +78,7 @@ if __name__ == "__main__":
             s = dict(unit=u, case=c, value=v if c != "lam" else np.nan, value2=v2, lam=lam, U=U, rmse_train=e(train & comp), rmse_test=e(test),
                      bias_test=float(np.mean((q - qm)[test])))
             rows.append(s)
-            extra = {"lam": "", "tr_shift": f"  TR_{u}.fte : 실내 복사온도 = 실내 온도를 {v:+g}분 이동 (- = 앞당김: 지금 복사온도 = {-v:g}분 뒤 공기온도)\n"
+            extra = {"hfm": "", "lam": "", "tr_shift": f"  TR_{u}.fte : 실내 복사온도 = 실내 온도를 {v:+g}분 이동 (- = 앞당김: 지금 복사온도 = {-v:g}분 뒤 공기온도)\n"
                                              f"               .vtr 의 interior 구역 trfu=T03, 함수 funt=6 (funr=T03, funn=TR_{u}.fte) 추가\n",
                      "shift_ti": f"  TI 파일 자체를 {v:+g}분 이동 (공기 + 복사 함께, 복사온도는 trfu=T02 그대로)\n",
                      "cap_in": f"  실내측 벽돌(blok=1, y 25~30)을 새 재료 colr=7 'cement brick inner' 로 나눔: 밀도 1700 × {v:g} = {1700 * v:.1f}\n"
