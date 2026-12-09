@@ -4,8 +4,8 @@
   lam      : λ 만 맞춤 (경계조건 기본값)
   tr_shift : λ + 실내 복사온도 시간 이동 (바닥 난방 복사가 공기보다 앞섬)
   ti_off   : λ + 실내 온도 상수 오프셋 (공기 + 복사)
-  shift_ti : λ + 실내 온도 시간 이동 (공기 + 복사 함께)            ┐ 3일 탐색에서 세 호실 모두 좋아진 것: shift_ti
-  cap_in   : λ + 단열재 안쪽 층(벽돌 + 석고보드) 열용량 배수 (비교용) ┘ cap_in 은 501 에서 -1 % 라 추천에서 빼고 비교용으로만
+  shift_ti : λ + 실내 온도 시간 이동 (공기 + 복사 함께)            ┐ 추가 후보 2개. 최종 비교(검증 8일째~)에서 어느 호실도 나빠지지 않은 것만 추천:
+  cap_in   : λ + 단열재 안쪽 층(벽돌 + 석고보드) 열용량 배수 (비교용) ┘ cap_in 통과 (501 은 1.0 을 골라 그대로), shift_ti 는 501 에서 -0.7 % 라 탈락
 롤링 U: 학습 3일 경우로, 열류계법 U = Σq/ΣΔT 를 누적·24시간 이동 창으로 (측정 그대로 / 모델 열 저장분 뺀 q, 실내 환경온도 차).
 실행: python src/final_compare.py    결과: results/final/summary.csv, pred_<세대>.csv, fig_flux_train{3,7}.png, fig_summary.png"""
 import sys
@@ -126,7 +126,7 @@ def rolling(S, N=3):
     """학습 N일 경우의 열류계법 롤링 U: 측정 그대로 vs 모델 열 저장분을 뺀 q (실내 환경온도 차)."""
     import rolling_u as ru
     matplotlib, plt = _plt(); rows = []
-    keys = ["raw", "lam", "tr_shift", "shift_ti", "tr_cap"]
+    keys = ["raw", "lam", "tr_shift", "cap_in", "tr_cap"]
     NAME = {"raw": "측정 그대로 (q / 공기온도 차)", "lam": "λ 보정: 저장분 뺀 q", "tr_shift": "+ 복사온도 시간 이동",
             "shift_ti": "+ 실내온도 시간 이동", "cap_in": "+ 안쪽 층 열용량", "tr_cap": "+ 복사온도 이동 + 열용량"}
     C = {**COL, "raw": "#191919"}
@@ -214,7 +214,7 @@ if __name__ == "__main__":
     pd.set_option("display.width", 220); print(S.round(4).to_string(index=False))
     for N in TRAINS:
         plot_flux(N, P, S, ["meas", "hfm", "lam", "tr_shift"], f"fig_flux_train{N}.png")
-        plot_flux(N, P, S, ["meas", "lam", "tr_shift", "shift_ti"], f"fig_flux_train{N}_top.png")
+        plot_flux(N, P, S, ["meas", "lam", "tr_shift", "cap_in"], f"fig_flux_train{N}_top.png")
         plot_flux(N, P, S, ["meas", "lam", "tr_shift", "tr_cap"], f"fig_flux_train{N}_combo.png")
     plot_summary(S)
     rolling(S)
