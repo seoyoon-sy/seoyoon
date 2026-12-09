@@ -16,7 +16,7 @@ import make_voltra_delta as mv
 import explore_params as ep
 import final_compare as fc
 
-VDIR = mv.VDIR; TEST0 = 7.0; CASES = ["lam", "tr_shift", "shift_ti", "cap_in", "tr_cap"]
+VDIR = mv.VDIR; TEST0 = 7.0; CASES = ["lam", "tr_shift", "shift_ti", "tr_cap"]
 DESC = {"lam": "λ 만 보정 (기준)", "tr_shift": "λ + 실내 복사온도 시간 이동 (복사온도 파일 따로)",
         "shift_ti": "λ + 실내 온도 시간 이동 (공기 + 복사 함께)", "cap_in": "λ + 단열재 안쪽 층(실내측 벽돌 + 석고보드) 열용량 배수",
         "tr_cap": "λ + 실내 복사온도 시간 이동 + 안쪽 층 열용량 배수"}
