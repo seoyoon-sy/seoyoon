@@ -19,6 +19,7 @@
   tro_lag 복도 쪽 복사온도만 1차 지연 τ 분 (기본 0 = 공기온도와 같음). 복도의 다른 벽·바닥이 공기보다 늦게 데워짐
   ti_gain 실내 온도(공기 + 복사) 기울기: Ti + g (Ti - gain_ref). 센서 온도보다 벽 앞 온도가 더 크게 오르내림
   tr_gain 실내 복사온도만 기울기: Tr = Ti + g (Ti - gain_ref). 바닥 난방을 세게 틀어 방이 따뜻할수록 바닥 표면이 공기보다 훨씬 뜨거움
+  tsi_bc  1 이면 실내 경계를 실측 표면온도 Tsi(30분 평균)로 둠 (실내 공기·복사·대류계수 불필요)
   shift_ti 실내 온도 시간 이동 분 (+ 면 측정 Ti 를 늦춤, 기본 0). 실내 온도 센서 위치·응답 차이
 실행: python src/explore_params.py 변수[,변수2] [...]    결과: results/explore/<변수>.csv, fig_<변수>.png"""
 import sys, itertools
@@ -36,7 +37,7 @@ OUT = Path(__file__).resolve().parents[1] / "results/explore"; OUT.mkdir(parents
 UNITS = ["607", "606", "501"]; TRAIN_DAYS = 3; TEST0 = 6.0; WIN = [0, 1, 2, 3]
 LAMS = np.round(np.linspace(0.04, 0.16, 15), 4)
 LAMS_WIDE = np.round(np.r_[np.linspace(0.04, 0.16, 15), np.linspace(0.18, 0.40, 12)], 4)   # 실내 방사율이 아주 낮을 때 (표면 열전달이 작아 λ 가 커짐)
-DEF = dict(eps_i=0.9, hci=1.7, hco=4.2, cap_in=1.0, cap_out=1.0, lamb_in=1.0, lag_q=0.0, shift_ti=0.0, tr_lag=0.0, tr_shift=0.0, tr_off=0.0, ti_off=0.0, to_off=0.0, to_lag=0.0, tro_lag=0.0, ti_gain=0.0, tr_gain=0.0, gain_ref=0.0)
+DEF = dict(eps_i=0.9, hci=1.7, hco=4.2, cap_in=1.0, cap_out=1.0, lamb_in=1.0, lag_q=0.0, shift_ti=0.0, tr_lag=0.0, tr_shift=0.0, tr_off=0.0, ti_off=0.0, to_off=0.0, to_lag=0.0, tro_lag=0.0, ti_gain=0.0, tr_gain=0.0, gain_ref=0.0, tsi_bc=0.0)
 GRID = dict(eps_i=np.round(np.r_[0.05, np.arange(0.1, 1.001, 0.05)], 3), hci=np.round(np.geomspace(0.3, 12, 22), 3), hco=np.round(np.geomspace(0.5, 40, 22), 3),
             cap_in=np.round(np.geomspace(0.25, 4, 21), 3), cap_out=np.round(np.geomspace(0.25, 4, 21), 3),
             lamb_in=np.round(np.geomspace(0.3, 3, 21), 3), lag_q=np.array([0, 2, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 120, 150, 180.]),
@@ -52,6 +53,14 @@ def data(u):
         trs = [mask & (day >= s0) & (day < s0 + TRAIN_DAYS) for s0 in WIN]
         _D[u] = (cd.smooth(d.Ti.values), cd.smooth(d.To.values), d.q.values, trs, mask & (day >= TEST0), mask)
     return _D[u]
+
+
+_TSI = {}
+
+
+def tsi(u):
+    if u not in _TSI: _TSI[u] = cd.smooth(mv.get(u, True)[0].Tsi.values)
+    return _TSI[u]
 
 
 def build(p, lam):
@@ -82,10 +91,14 @@ def sim(u, p, lam):
     Tri = (shift(lag(Tis, p["tr_lag"]), p["tr_shift"]) + p["tr_off"] + p["tr_gain"] * (Tis - p["gain_ref"])
            if (p["tr_lag"] > 0 or p["tr_shift"] != 0 or p["tr_off"] != 0 or p["tr_gain"] != 0) else None)
     Tro = lag(To, p["tro_lag"]) if p["tro_lag"] > 0 else None
-    b = w.simulate(L, Tis, To, hci=p["hci"], hco=p["hco"], eps_i=p["eps_i"], Tri=Tri, Tro=Tro); hi, ho = b["hi_tot"].mean(), b["ho_tot"].mean()
-    tau, V = w.modes(L, hi, ho); hrb = b["hri"].mean() / p["eps_i"]
-    M = [w.simulate(L, z, z, rad="linear", hrb=hrb, T_init=V[:, j], hci=p["hci"], hco=p["hco"], eps_i=p["eps_i"])["q_in"] for j in (0, 1)]
-    return lag(b["q_in"], p["lag_q"]), np.column_stack([lag(m, p["lag_q"]) for m in M]), w.u_value(L, hi, ho)
+    hci, eps_i = p["hci"], p["eps_i"]
+    if p["tsi_bc"] > 0:                                   # 실내 경계 = 실측 표면온도 Tsi (대류계수를 아주 크게, 복사 없음)
+        Tis, Tri, hci, eps_i = tsi(u), None, 1e4, 1e-6
+    b = w.simulate(L, Tis, To, hci=hci, hco=p["hco"], eps_i=eps_i, Tri=Tri, Tro=Tro); hi, ho = b["hi_tot"].mean(), b["ho_tot"].mean()
+    tau, V = w.modes(L, hi, ho); hrb = b["hri"].mean() / eps_i
+    M = [w.simulate(L, z, z, rad="linear", hrb=hrb, T_init=V[:, j], hci=hci, hco=p["hco"], eps_i=eps_i)["q_in"] for j in (0, 1)]
+    U = w.u_value(L, 6.65 if p["tsi_bc"] > 0 else hi, ho)       # Tsi 경계일 때 U 는 보통 실내 표면 열전달(1.7 + 복사 약 4.95)로
+    return lag(b["q_in"], p["lag_q"]), np.column_stack([lag(m, p["lag_q"]) for m in M]), U
 
 
 def fitw(q0, X, qm, tr):
