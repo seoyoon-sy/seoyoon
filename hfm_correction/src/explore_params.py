@@ -95,6 +95,7 @@ def sim(u, p, lam):
     if p["tsi_bc"] > 0:                                   # 실내 경계 = 실측 표면온도 Tsi (대류계수를 아주 크게, 복사 없음)
         Tis, Tri, hci, eps_i = tsi(u), None, 1e4, 1e-6
     b = w.simulate(L, Tis, To, hci=hci, hco=p["hco"], eps_i=eps_i, Tri=Tri, Tro=Tro); hi, ho = b["hi_tot"].mean(), b["ho_tot"].mean()
+    global LAST; LAST = b
     tau, V = w.modes(L, hi, ho); hrb = b["hri"].mean() / eps_i
     M = [w.simulate(L, z, z, rad="linear", hrb=hrb, T_init=V[:, j], hci=hci, hco=p["hco"], eps_i=eps_i)["q_in"] for j in (0, 1)]
     U = w.u_value(L, 6.65 if p["tsi_bc"] > 0 else hi, ho)       # Tsi 경계일 때 U 는 보통 실내 표면 열전달(1.7 + 복사 약 4.95)로
