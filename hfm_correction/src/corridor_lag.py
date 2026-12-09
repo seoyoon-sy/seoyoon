@@ -14,13 +14,14 @@ import final_compare as fc
 from calibrate_cap import parabola
 
 N, WI = 3, 0; VS = ["to_lag", "tro_lag"]
+FIX = dict(to_lag=120.0, tro_lag=240.0)   # 그림용 고정 값: 501 검증 최선 근처 (3일 학습은 세 호실 모두 0 을 고름)
 
 
 def one(a):
     u, nm, v, lam = a
     q, U = fc.predict(u, {**ep.DEF, nm: v}, lam, WI); s = fc.score(q, u, WI)
     d = mv.get(u, True)[0]; m = ep.data(u)[5]; r = pd.Series(np.where(m, q - ep.data(u)[2], np.nan), index=d.index)
-    return dict(unit=u, var=nm, value=v, lam=lam, U=U, **s), r.groupby(r.index.date).mean()
+    return dict(unit=u, var=nm, value=v, lam=lam, U=U, **s), r.groupby(r.index.date).mean(), q
 
 
 if __name__ == "__main__":
@@ -51,21 +52,25 @@ if __name__ == "__main__":
         a.set_title(f"{u}호: ★ = 학습 3일로 고른 값", loc="left", fontsize=10)
         if j == 0: a.legend(frameon=False, fontsize=7.5)
         for s_ in ("top", "right"): a.spines[s_].set_visible(False)
-        b = ax[1, j]; keys = [("lam", 0.0)] + [(nm, float(S[(S.unit == u) & (S.case == nm)].iloc[0].value)) for nm in VS]
+        b = ax[1, j]; keys = [("lam", 0.0)] + [(nm, FIX[nm]) for nm in VS]
         days = None
         for k, (nm, v) in enumerate(keys):
             ser = Dd[(u, "to_lag", 0.0)] if nm == "lam" else Dd[(u, nm, v)]
             ser = ser.dropna(); days = ser.index if days is None else days
             x = np.arange(len(ser)) + (k - 1) * .27
-            b.bar(x, ser.values, .25, color=fc.COL[nm], label=("λ 보정만" if nm == "lam" else f"{fc.CNAME[nm][4:]} {v / 60:g}시간"))
+            b.bar(x, ser.values, .25, color=fc.COL[nm], label=("λ 보정만 (3일 학습이 고른 것 = 지연 0)" if nm == "lam" else f"{fc.CNAME[nm][4:]} {v / 60:g}시간 (고정)"))
         b.axhline(0, color="#191919", lw=.8); b.set_xticks(np.arange(len(days))); b.set_xticklabels([f"{d.month}/{d.day}" for d in days], fontsize=8, rotation=45)
-        b.axvspan(-.5, 2.5, color="#257de0", alpha=.08, lw=0); b.set_ylabel("하루 평균 (모델 − 실측), W/m²"); b.grid(axis="y", alpha=.25)
+        b.axvspan(-.5, 2.5, color="#257de0", alpha=.08, lw=0); b.set_ylabel("하루 평균 (모델 - 실측), W/m²"); b.grid(axis="y", alpha=.25)
         b.set_title(f"{u}호 날짜별 평균 오차 (파란 바탕 = 학습 3일)", loc="left", fontsize=10); b.legend(frameon=False, fontsize=7.5)
         for s_ in ("top", "right"): b.spines[s_].set_visible(False)
-    fig.suptitle("복도 쪽 시간 지연: 복도 온도(공기 + 복사) 지연 (실선) / 복도 복사온도만 지연 (점선). 값마다 λ 다시 맞춤", fontsize=12)
+    fig.suptitle("복도 쪽 시간 지연: 복도 온도(공기 + 복사) 지연 (실선) / 복도 복사온도만 지연 (점선). 값마다 λ 다시 맞춤. 아래: 지연 2·4시간으로 고정했을 때", fontsize=12)
     fig.tight_layout(); fig.savefig(fc.OUT / "fig_corridor_lag.png", dpi=140); plt.close(fig)
-    P = {}
+    P, S2 = {}, S.copy()
     for u in ep.UNITS:
-        D = pd.read_csv(fc.OUT / f"pred_{u}_train{N}.csv", index_col=0); P[(u, N)] = {k: D[k].values for k in ["meas", "hfm", "lam"] + VS}
-    fc.plot_flux(N, P, S.assign(unit=S.unit.astype(str)), ["meas", "hfm", "lam", "to_lag", "tro_lag"], "fig_flux_train3_corridor.png")
+        D = pd.read_csv(fc.OUT / f"pred_{u}_train{N}.csv", index_col=0); P[(u, N)] = {k: D[k].values for k in ["meas", "hfm", "lam"]}
+        for nm in VS:
+            k = [i for i, jb in enumerate(jobs) if jb[0] == u and jb[1] == nm and jb[2] == FIX[nm]][0]; P[(u, N)][nm] = R[k][2]
+            r0 = R[k][0]; m = (S2.unit == u) & (S2.case == nm)
+            S2.loc[m, ["value", "lam", "U", "test_rmse"]] = [FIX[nm], r0["lam"], r0["U"], r0["test_rmse"]]
+    fc.plot_flux(N, P, S2, ["meas", "hfm", "lam", "to_lag", "tro_lag"], "fig_flux_train3_corridor.png")
     pd.set_option("display.width", 200); print(T.round(4).to_string(index=False))
