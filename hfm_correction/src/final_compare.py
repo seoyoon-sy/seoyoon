@@ -20,14 +20,16 @@ from calibrate_cap import parabola
 OUT = ep.OUT.parent / "final"; OUT.mkdir(parents=True, exist_ok=True)
 TRAINS = [3, 7]; TEST0 = 7.0
 LAMS = np.round(np.linspace(0.04, 0.16, 15), 4)
+LAGS = np.array([0, 30, 60, 120, 240, 360, 480, 720, 960, 1440, 2160, 2880, 4320.])   # 복도 쪽 지연 τ (분), 3일까지
 VARS = dict(tr_shift=np.arange(-180, 1, 15.), ti_off=np.round(np.arange(-1.5, 1.51, 0.25), 2),
-            shift_ti=np.arange(-120, 31, 10.), cap_in=np.round(np.geomspace(0.25, 4, 17), 3))
+            shift_ti=np.arange(-120, 31, 10.), cap_in=np.round(np.geomspace(0.25, 4, 17), 3),
+            to_lag=LAGS, tro_lag=LAGS)
 COMBO = dict(tr_cap=("tr_shift", np.arange(-120, 1, 15.), "cap_in", np.array([0.35, 0.45, 0.55, 0.7, 0.85, 1.0, 1.2])))   # 두 변수 함께
 CASES = ["hfm", "lam", "ti_off", "tr_shift", "shift_ti", "cap_in", "tr_cap"]
 CNAME = {"hfm": "열류계법 U → λ 역산", "lam": "λ 보정", "ti_off": "λ + 실내온도 오프셋", "tr_shift": "λ + 복사온도 시간 이동",
          "shift_ti": "λ + 실내온도 시간 이동", "cap_in": "λ + 안쪽 층 열용량",
-         "tr_cap": "λ + 복사온도 시간 이동 + 안쪽 층 열용량"}
-UNIT_OF = dict(tr_shift="분", shift_ti="분", ti_off=" K", cap_in="배")
+         "tr_cap": "λ + 복사온도 시간 이동 + 안쪽 층 열용량", "to_lag": "λ + 복도 온도 지연", "tro_lag": "λ + 복도 복사온도 지연"}
+UNIT_OF = dict(tr_shift="분", shift_ti="분", ti_off=" K", cap_in="배", to_lag="분", tro_lag="분")
 
 
 def params(case, s):
@@ -66,7 +68,7 @@ def score(q, u, wi):
                 test_rmse_1h=float(h), test_bias=float(np.mean(r[te])))
 
 
-COL = {"meas": "#191919", "hfm": "#00b894", "lam": "#257de0", "tr_shift": "#f47230", "shift_ti": "#6a4ce2", "cap_in": "#c98a00", "ti_off": "#888888", "tr_cap": "#c2185b"}
+COL = {"meas": "#191919", "hfm": "#00b894", "lam": "#257de0", "tr_shift": "#f47230", "shift_ti": "#6a4ce2", "cap_in": "#c98a00", "ti_off": "#888888", "tr_cap": "#c2185b", "to_lag": "#6a4ce2", "tro_lag": "#00a3d9"}
 
 
 def _plt():
