@@ -42,4 +42,4 @@ for u in (sys.argv[2:] or ["607", "606", "501"]):
             a.grid(alpha=.25)
             for s in ("top", "right"): a.spines[s].set_visible(False)
     fig.suptitle(f"{u}호, 학습 {N}일: λ + 복사온도 이동(주황) 위에 인자 하나씩 학습으로 고른 값(파랑) — ①~③ 실내 쪽, ④~⑥ 복도 쪽 · 숫자 빨강 = 나빠짐, 초록 = 좋아짐" + ("" if len(V) == 6 else f"  [중간: {len(V)}/6 인자 계산됨]"), fontsize=12.5)
-    fig.tight_layout(); fig.savefig(OUT / f"fig_bc_flux_fine_{u}_{N}d.png", dpi=105); print(u, N, "done", flush=True)
+    fig.tight_layout(rect=[0, 0, 1, 1 - 0.5 / fig.get_figheight()]); fig.savefig(OUT / f"fig_bc_flux_fine_{u}_{N}d.png", dpi=105); print(u, N, "done", flush=True)
