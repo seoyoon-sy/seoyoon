@@ -43,3 +43,33 @@ for a, N in zip(ax[1:], fc.TRAINS):
     a.set_ylabel("RMSE, W/m²"); a.grid(axis="y", alpha=.25); a.legend(frameon=False, fontsize=8)
     for s in ("top", "right"): a.spines[s].set_visible(False)
 fig.tight_layout(); fig.savefig(OUT / "fig_tsi_offset_select.png", dpi=140)
+
+
+def plot_final():
+    import tsi_offset as to
+    Pk = pickle.load(open(OUT / "tsi_offset.pkl", "rb"))
+    for wi, N in enumerate(fc.TRAINS):
+        fig, ax = plt.subplots(3, 2, figsize=(16, 10.5), sharex=True, gridspec_kw=dict(width_ratios=[3, 1]))
+        for i, u in enumerate(ep.UNITS):
+            d = ep.mv.get(u, True)[0]; m = ep.data(u)[5]; Pr = pd.read_csv(OUT / f"pred_{u}_train{N}.csv", index_col=0)
+            r = R[(R.unit == u) & (R.train_days == N)].iloc[0]; use = bool(r["apply"]); q, off = Pk[(u, wi, W)]
+            df = pd.DataFrame(dict(meas=ep.data(u)[2], hfm=Pr.hfm.values, tr=Pr.tr_shift.values, new=q), index=d.index)
+            df = df.where(np.repeat(m[:, None], 4, 1)).resample("30min").mean(); a = ax[i, 0]
+            a.plot(df.index, df.meas, c="#191919", lw=1.7, label="실측")
+            a.plot(df.index, df.hfm, c=fc.COL["hfm"], lw=1.1, label=f"열류계법 U 역산 (보정 없음, 기준) → 검증 RMSE {r.hfm:.2f}")
+            a.plot(df.index, df.tr, c=fc.COL["tr_shift"], lw=1.1, label=f"λ + 복사온도 시간 이동 → {r.tr_shift:.2f}" + ("  ← 최종" if not use else ""))
+            if use:
+                a.plot(df.index, df.new, c="#c2185b", lw=1.2, label=f"+ 표면온도로 정한 실내온도 오프셋 ({W}시간 평활) → {r.tsi_off:.2f}  ← 최종")
+            a.axvspan(d.index[0], d.index[0] + pd.Timedelta(days=N), color="#257de0", alpha=.08, lw=0)
+            a.axvspan(d.index[0] + pd.Timedelta(days=fc.TEST0), d.index[-1], color="#f47230", alpha=.06, lw=0)
+            a.set_title(f"{u}호 열류  (최종 U {r.U_final:.3f}, 기준 U {r.U_hfm:.3f})", loc="left", fontsize=11)
+            a.set_ylabel("W/m²"); a.grid(alpha=.25); a.legend(frameon=False, fontsize=8, loc="lower left")
+            b = ax[i, 1]; b.plot(d.index, off, c="#c2185b" if use else "#9aa0a6"); b.axhline(0, c="k", lw=.7); b.grid(alpha=.25)
+            b.set_title(f"{u}호 실내온도 오프셋 (K): " + ("적용" if use else "적용 안 함") + f"\n추세 {r.slope_K_per_day:+.3f} K/일, p = {r.p:.3f}", loc="left", fontsize=9.5)
+        for a in ax[-1]: a.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%m/%d"))
+        ax[-1, 1].xaxis.set_major_locator(matplotlib.dates.DayLocator(interval=3))
+        fig.suptitle(f"학습 {N}일 최종: 오프셋 추세가 유의한 호실(p < {PCUT})에만 표면온도 오프셋 적용 (검증 기간 열류는 쓰지 않음)", fontsize=12)
+        fig.tight_layout(); fig.savefig(OUT / f"fig_flux_train{N}_final.png", dpi=140); plt.close(fig)
+
+
+plot_final()
