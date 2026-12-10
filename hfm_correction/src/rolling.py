@@ -7,12 +7,13 @@
   damp      λ + 복사온도 이동 + 복도 복사온도 완화 c = 0.14 (501호만, 기준온도 = 창 안 복도 평균)
 λ: 넓은 격자 31점 SSE (모든 창을 시뮬레이션 한 번으로) → 최소 주변 3점 포물선. 고른 λ 로 다시 계산해 평가.
 초기 모드: 창 시작이 2일 미만일 때만 맞춤 (그 뒤엔 이미 사라짐). 평가 = 창 밖 & 2일째 이후."""
-import sys; sys.path.insert(0, "src")
+import sys, os; sys.path.insert(0, "src")
 import numpy as np, pandas as pd
 from multiprocessing import Pool
-import explore_params as ep, final_compare as fc, tro_damp as td
+import explore_params as ep, final_compare as fc, tro_damp as td, tsi_check as tc
 from calibrate_cap import parabola
-OUT = fc.OUT; NS = [3, 7]; SH = np.arange(-150, 1, 15.); C501 = 0.14
+OUT = fc.OUT; NS = [3, 7]; SH = np.arange(-150, 1, 15.); HCI = float(os.environ.get("HCI", 1.7)); C501 = 0.14 if HCI == 1.7 else 0.16
+SUF = "" if HCI == 1.7 and not os.environ.get("TSI") else f"_hci{HCI:g}"   # 실내 대류계수 (환경변수 HCI), 결과 파일 꼬리표
 
 
 def windows(u):
@@ -28,7 +29,7 @@ def lgrid(u):
 
 
 def P(u, shift, c=0.0, ref=0.0):
-    p = {**ep.DEF, "tr_shift": float(shift)}
+    p = {**ep.DEF, "tr_shift": float(shift), "hci": HCI}
     if c: p.update(tro_damp=c, tro_ref=ref)
     return p
 
@@ -43,10 +44,15 @@ def sse_job(a):
 
 
 def pred_job(a):
-    u, case, p, lam, i = a; qm = ep.data(u)[2]; W, day = windows(u); N, s, tr, ev = W[i]; q0, X, U = ep.sim(u, p, lam); q, _ = fitm(q0, X, qm, tr, s); r = q - qm
+    u, case, p, lam, i = a; qm = ep.data(u)[2]; W, day = windows(u); N, s, tr, ev = W[i]
+    q0, X, U = ep.sim(u, p, lam); b = ep.LAST; L = ep.build(p, lam); tau, V = tc.w.modes(L, b["hi_tot"].mean(), b["ho_tot"].mean()); z = np.zeros(len(q0))
+    MT = np.column_stack([tc.w.simulate(L, z, z, rad="linear", hrb=b["hri"].mean() / p["eps_i"], T_init=V[:, j], hci=p["hci"], hco=p["hco"], eps_i=p["eps_i"])["Tsi"] for j in (0, 1)])
+    Xf = X if s < 2 else X * 0; x = np.linalg.lstsq(Xf[tr], (qm - q0)[tr], rcond=None)[0]; q = q0 + Xf @ x; T = b["Tsi"] + (MT if s < 2 else MT * 0) @ x; r = q - qm
+    rt = T - ep.tsi(u)
     rm = lambda w: float(np.sqrt(np.mean(r[w] ** 2))) if w.any() else np.nan
     m = ep.data(u)[5]; row = dict(unit=u, N=N, s=s, case=case, shift=p["tr_shift"], c=p.get("tro_damp", 0.0), lam=lam, U=U, train=rm(tr), outside=rm(ev),
-                                  after=rm(ev & (day >= s + N)), before=rm(ev & (day < s)))
+                                  after=rm(ev & (day >= s + N)), before=rm(ev & (day < s)),
+                                  tsi_train=float(np.sqrt(np.mean(rt[tr] ** 2))), tsi_outside=float(np.sqrt(np.mean(rt[ev] ** 2))), tsi_bias_outside=float(np.mean(rt[ev])))
     dl = [dict(unit=u, N=N, s=s, case=case, day=int(k), rmse=rm(m & (day >= k) & (day < k + 1)), bias=float(np.mean(r[m & (day >= k) & (day < k + 1)])) if (m & (day >= k) & (day < k + 1)).any() else np.nan)
           for k in range(int(day[-1]) + 1)]
     q30 = pd.Series(np.where(m, q, np.nan)).groupby(np.arange(len(q)) // 30).mean().values
@@ -62,6 +68,7 @@ if __name__ == "__main__":
             # λ 격자 SSE: 복사온도 이동 값마다 (0 = 보정 없음 = lam 경우)
             res = pool.map(sse_job, [(u, P(u, sh), l, None) for sh in SH for l in L])
             S = {sh: np.array([res[j * len(L) + k][1] for k in range(len(L))]) for j, sh in enumerate(SH)}   # S[sh][λ, 창]
+            if HCI != 1.7: sh0 = float(min(SH, key=lambda sh: parabola(L, S[sh][:, 0])[1])); print(u, "hci", HCI, "고정 이동값 (첫 3일 창으로 고름)", sh0, flush=True)
             Ug = np.array([res[list(SH).index(0.0) * len(L) + k][0] for k in range(len(L))])
             jobs = []
             for i, (N, s, tr, ev) in enumerate(W):
@@ -76,8 +83,8 @@ if __name__ == "__main__":
                     jobs.append((u, "damp", p, parabola(L, np.array([x[1][i] for x in sc]))[0], i))
             for row, dl, q30 in pool.map(pred_job, jobs):
                 rows.append(row); daily += dl; Q[f"{u}_{row['N']}_{row['s']}_{row['case']}"] = q30
-            pd.DataFrame(rows).to_csv(OUT / "rolling.csv", index=False); pd.DataFrame(daily).to_csv(OUT / "rolling_daily.csv", index=False)
+            pd.DataFrame(rows).to_csv(OUT / f"rolling{SUF}.csv", index=False); pd.DataFrame(daily).to_csv(OUT / f"rolling_daily{SUF}.csv", index=False)
             print(u, "done", flush=True)
-    np.savez_compressed(OUT / "rolling_q30.npz", **Q)
+    np.savez_compressed(OUT / f"rolling_q30{SUF}.npz", **Q)
     R = pd.DataFrame(rows); pd.set_option("display.width", 250)
-    print(R.groupby(["unit", "N", "case"])[["U", "train", "outside", "after"]].agg(["mean", "std"]).round(3).to_string())
+    print(R.groupby(["unit", "N", "case"])[["U", "train", "outside", "after", "tsi_outside", "tsi_bias_outside"]].agg(["mean", "std"]).round(3).to_string())
