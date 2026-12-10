@@ -10,7 +10,7 @@ OUT = fc.OUT; JF = pd.read_csv(OUT / "joint_fit.csv", dtype={"unit": str})
 
 
 def P(x, ref=0.0):
-    p = {**ep.DEF, "tr_shift": float(x.tr_shift), "hci": float(x.hci), "ti_off": float(x.ti_off), "to_off": float(x.to_off)}
+    p = {**ep.DEF, "tr_shift": float(x.tr_shift), "hci": float(x.hci), "ti_off": float(x.ti_off), "to_off": float(x.to_off), "tr_off": float(x.tr_off)}
     if x.c: p.update(tro_damp=float(x.c), tro_ref=ref)
     return p
 

@@ -1,5 +1,8 @@
 """호실마다 경계조건을 자유롭게 (열류 + 표면온도 동시에 맞춤). 학습 3일·7일 첫 창.
-조절 인자: 실내 대류계수 hci, 복사온도 시간 이동, 복도 복사온도 완화 c, 실내온도 오프셋 (+ λ).
+조절 인자: 실내 대류계수 hci, 복사온도 시간 이동, 복도 복사온도 완화 c, 실내온도 오프셋, 실내 복사온도 오프셋 tr_off (+ λ).
+tr_off 추가 이유: 실측 열류 ~ (공기 - 표면) 회귀에서 상수항이 크게 남음 = 바닥 난방으로 실내 복사온도가 공기보다 늘 높음.
+607호 시험(troff_test)에서 hci 1.7 + tr_off 0.3 이면 열류 검증 0.396 그대로, 표면온도 검증 0.287 -> 0.078 K, U 0.619 -> 0.609
+(실측 표면온도를 경계로 준 U 0.606 쪽으로 감).
 복도온도 오프셋은 뺌: 첫 실행(joint_fit_tooff_free*)에서 +1 K 끝값을 골랐는데 검증 열류는 그대로이고 U 만 7 % 올라감
 (복도온도를 1 K 올리면 온도차가 줄어 λ 가 그만큼 커지는 맞바꿈일 뿐, 데이터로 구분 안 됨) → 실측 복도온도를 그대로 씀.
 λ 는 열류로 (Brent), 나머지는 학습 구간 목적함수 J = 열류 MSE + (7.7 x 표면온도)^2 MSE 최소로 좌표 하강 (한 인자씩 격자, 바뀌지 않을 때까지).
@@ -11,14 +14,14 @@ from multiprocessing import Pool
 from scipy.optimize import minimize_scalar
 import explore_params as ep, final_compare as fc, tro_damp as td, bc_sweep_fine as bf, tsi_check as tc
 OUT = fc.OUT; W = 7.7
-G = {"hci": np.round(np.arange(1.0, 4.001, 0.25), 2), "tr_shift": np.arange(-150, 1, 15.), "c": np.round(np.arange(0, 0.401, 0.04), 2),
-     "ti_off": np.round(np.arange(-1, 1.001, 0.1), 2)}
-START = dict(hci=2.5, tr_shift=-60.0, c=0.0, ti_off=0.0, to_off=0.0)
+G = {"tr_off": np.round(np.arange(-0.4, 1.201, 0.1), 2), "hci": np.array([1.0, 1.25, 1.5, 1.7, 2.0, 2.25, 2.5, 2.75, 3.0, 3.5, 4.0]),
+     "tr_shift": np.arange(-150, 1, 15.), "c": np.round(np.arange(0, 0.401, 0.04), 2), "ti_off": np.round(np.arange(-0.5, 0.501, 0.1), 2)}
+START = dict(hci=1.7, tr_shift=-60.0, c=0.0, ti_off=0.0, to_off=0.0, tr_off=0.3)
 SHIFT0 = {"607": -90.0, "606": -75.0, "501": -45.0}
 
 
 def P(u, N, x):
-    p = {**bf.base(u, N), "hci": x["hci"], "tr_shift": x["tr_shift"], "ti_off": x["ti_off"], "to_off": x["to_off"]}
+    p = {**bf.base(u, N), **{k: x[k] for k in ("hci", "tr_shift", "ti_off", "to_off")}, "tr_off": x.get("tr_off", 0.0)}
     if x["c"]: p["tro_damp"] = x["c"]
     return p
 
@@ -41,7 +44,7 @@ if __name__ == "__main__":
         for N in bf.NS:
             for u in ep.UNITS:
                 x = {**START, "tr_shift": SHIFT0[u]}; best = pool.map(ev, [(u, N, x)])[0]; E.append({**best, "step": "start"})
-                for it in range(4):
+                for it in range(5):
                     changed = False
                     for k, g in G.items():
                         R = pool.map(ev, [(u, N, {**x, k: float(v)}) for v in g]); E += [{**r, "step": f"pass{it}_{k}"} for r in R]

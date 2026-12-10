@@ -12,8 +12,8 @@ def cases(u, N):
     s = lambda c: td.S0[(td.S0.unit == u) & (td.S0.train_days == N) & (td.S0.case == c)].iloc[0]; base = bf.base(u, N)
     g0 = F[(F.unit == u) & (F.train_days == N) & (F["var"] == "ti_off") & np.isclose(F.value, 0)].iloc[0]
     h = H[(H.unit == u) & (H.N == N) & np.isclose(H.hci, 2.5)].iloc[0]; x = JF[(JF.unit == u) & (JF.N == N)].iloc[0]
-    xs = dict(hci=float(x.hci), tr_shift=float(x.tr_shift), c=float(x.c), ti_off=float(x.ti_off), to_off=float(x.to_off))
-    nm = f"호실별 동시 맞춤 (hci {x.hci:g}, 이동 {x.tr_shift:g}분" + (f", 복도 완화 {x.c:g}" if x.c else "") + (f", 실내 {x.ti_off:+g} K" if x.ti_off else "") + ")"
+    xs = dict(hci=float(x.hci), tr_shift=float(x.tr_shift), c=float(x.c), ti_off=float(x.ti_off), to_off=float(x.to_off), tr_off=float(x.tr_off))
+    nm = f"호실별 동시 맞춤 (hci {x.hci:g}, 복사 {x.tr_off:+g} K, 이동 {x.tr_shift:g}분" + (f", 복도 완화 {x.c:g}" if x.c else "") + (f", 실내 {x.ti_off:+g} K" if x.ti_off else "") + ")"
     return [(u, N, "hfm", "보정 없음 (U 역산)", {**ep.DEF}, float(s("hfm").lam)),
             (u, N, "tr_shift", "λ + 복사온도 이동 (hci 1.7)", base, float(g0.lam)),
             (u, N, "hci25", "λ + 복사온도 이동, hci 2.5 (공통)", {**base, "hci": 2.5}, float(h.lam)),
