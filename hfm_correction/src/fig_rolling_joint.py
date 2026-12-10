@@ -5,8 +5,9 @@ import numpy as np, pandas as pd, final_compare as fc
 OUT = fc.OUT; matplotlib, plt = fc._plt(); fc.prep(); UN = ["607", "606", "501"]; t0 = pd.Timestamp("2022-12-21")
 rd = lambda f: pd.read_csv(OUT / f, dtype={"unit": str}) if (OUT / f).exists() else None
 A = rd("rolling_hci1.7.csv")
-JS = pd.concat([x for x in [rd("rolling_joint_strict_3d.csv"), rd("rolling_joint_strict.csv")] if x is not None])
-JT = pd.concat([x for x in [rd("rolling_joint_3d.csv"), rd("rolling_joint.csv"), rd("rolling_joint_3d_7d.csv")] if x is not None] or [pd.DataFrame(columns=A.columns)])
+first = lambda *fs: next((x for x in map(rd, fs) if x is not None), pd.DataFrame(columns=A.columns))   # 전체 결과가 있으면 그것, 없으면 일부
+JS = first("rolling_joint_strict.csv", "rolling_joint_strict_3d.csv")
+JT = first("rolling_joint.csv", "rolling_joint_3d_7d.csv", "rolling_joint_3d.csv")
 CS = [(A, "hfm", "보정 없음 (U 역산)", fc.COL["hfm"], "-"),
       (A, "tr_shift", "λ + 복사온도 이동 (hci 1.7)", fc.COL["tr_shift"], "-"),
       (A, "damp", "(501호) + 복도 완화 (hci 1.7)", fc.COL["tr_shift"], "--"),
