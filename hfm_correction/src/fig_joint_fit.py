@@ -48,7 +48,7 @@ if __name__ == "__main__":
                 b.axvspan(-.5, N - .5, color="#257de0", alpha=.08, lw=0); b.axhline(0, c="k", lw=.7)
                 b.set_xticks(np.arange(len(dd))); b.set_xticklabels([f"{t:%d}" for t in dd.index], fontsize=8)
                 a.set_title(f"{u}호 · {lab} (30분 평균, 파란 칸 = 학습 {N}일)", loc="left", fontsize=11); a.set_ylabel(f"{lab}, " + ("W/m²" if r == 0 else "°C"))
-                b.set_title(f"{u}호 · 날짜별 평균 차 (모델 - 실측), {unit_}", loc="left", fontsize=10); a.legend(frameon=False, fontsize=8.2, loc="lower left")
+                b.set_title(f"{u}호 · 날짜별 평균 차 (모델 - 실측), {unit_}", loc="left", fontsize=10); a.legend(frameon=False, fontsize=8.2, loc="upper right" if r == 0 else "lower right")
                 a.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%m/%d"))
                 if r == 0: lo, hi = np.nanmin(M[6:]), np.nanmax(M[6:]); a.set_ylim(lo - 1.5, hi + 1.0)
                 else: b.set_ylim(-1.0, 0.6)
