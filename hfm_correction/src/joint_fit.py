@@ -1,0 +1,52 @@
+"""호실마다 경계조건을 자유롭게 (열류 + 표면온도 동시에 맞춤). 학습 3일·7일 첫 창.
+조절 인자: 실내 대류계수 hci, 복사온도 시간 이동, 복도 복사온도 완화 c, 실내온도 오프셋, 복도온도 오프셋 (+ λ).
+λ 는 열류로 (Brent), 나머지는 학습 구간 목적함수 J = 열류 MSE + (7.7 x 표면온도)^2 MSE 최소로 좌표 하강 (한 인자씩 격자, 바뀌지 않을 때까지).
+7.7 W/m²K = ISO 6946 실내 표면 열전달계수 (Rsi 0.13): 표면온도 0.1 K 오차 = 열류 0.77 W/m² 오차로 환산.
+결과: joint_fit_evals.csv (모든 평가), joint_fit.csv (호실·학습일별 최종)."""
+import sys, os; sys.path.insert(0, "src")
+import numpy as np, pandas as pd
+from multiprocessing import Pool
+from scipy.optimize import minimize_scalar
+import explore_params as ep, final_compare as fc, tro_damp as td, bc_sweep_fine as bf, tsi_check as tc
+OUT = fc.OUT; W = 7.7
+G = {"hci": np.round(np.arange(1.0, 4.001, 0.25), 2), "tr_shift": np.arange(-150, 1, 15.), "c": np.round(np.arange(0, 0.401, 0.04), 2),
+     "ti_off": np.round(np.arange(-1, 1.001, 0.1), 2), "to_off": np.round(np.arange(-1, 1.001, 0.1), 2)}
+START = dict(hci=2.5, tr_shift=-60.0, c=0.0, ti_off=0.0, to_off=0.0)
+
+
+def P(u, N, x):
+    p = {**bf.base(u, N), "hci": x["hci"], "tr_shift": x["tr_shift"], "ti_off": x["ti_off"], "to_off": x["to_off"]}
+    if x["c"]: p["tro_damp"] = x["c"]
+    return p
+
+
+def ev(a):
+    u, N, x = a; wi = bf.NS.index(N); p = P(u, N, x)
+    l0 = float(td.S0[(td.S0.unit == u) & (td.S0.train_days == N) & (td.S0.case == "tr_shift")].lam.iloc[0])
+    res = minimize_scalar(lambda l: fc.task((u, p, float(l)))[0][wi], bounds=(l0 * .5, l0 * 1.7), method="bounded", options=dict(xatol=1e-4))
+    q, T, U = tc.sim_tsi(u, p, float(res.x), wi); qm, m = ep.data(u)[2], ep.data(u)[5]; Tm = ep.tsi(u); day = np.arange(len(q)) / 1440
+    tr = ep.data(u)[3][wi]; ok = m & (day >= 180 / 1440); rq, rt = q - qm, T - Tm
+    ms = lambda r, w: float(np.mean(r[ok & w] ** 2))
+    return dict(unit=u, N=N, **x, lam=float(res.x), U=U, J=ms(rq, tr) + W ** 2 * ms(rt, tr),
+                q_train=ms(rq, tr) ** .5, q_after=ms(rq, day >= N) ** .5, tsi_train=ms(rt, tr) ** .5, tsi_after=ms(rt, day >= N) ** .5,
+                tsi_bias_after=float(np.mean(rt[ok & (day >= N)])), q_d24_27=ms(rq, (day >= 3) & (day < 7)) ** .5, q_d28=ms(rq, day >= 7) ** .5)
+
+
+if __name__ == "__main__":
+    fc.prep(); E, FIN = [], []
+    with Pool(4) as pool:
+        for N in bf.NS:
+            for u in ep.UNITS:
+                x = dict(START); best = pool.map(ev, [(u, N, x)])[0]; E.append({**best, "step": "start"})
+                for it in range(4):
+                    changed = False
+                    for k, g in G.items():
+                        R = pool.map(ev, [(u, N, {**x, k: float(v)}) for v in g]); E += [{**r, "step": f"pass{it}_{k}"} for r in R]
+                        b = min(R, key=lambda r: r["J"])
+                        if b["J"] < best["J"] - 1e-9 and b[k] != x[k]: x[k] = float(b[k]); best = b; changed = True
+                        print(u, N, it, k, "->", x[k], f"J {best['J']:.3f} q {best['q_train']:.3f}/{best['q_after']:.3f} Tsi {best['tsi_train']:.3f}/{best['tsi_after']:.3f} U {best['U']:.3f}", flush=True)
+                        pd.DataFrame(E).to_csv(OUT / "joint_fit_evals.csv", index=False)
+                    if not changed: break
+                FIN.append({**best, "edge": ",".join(k for k, g in G.items() if x[k] in (g.min(), g.max()) and k != "c")})
+                pd.DataFrame(FIN).to_csv(OUT / "joint_fit.csv", index=False)
+    pd.set_option("display.width", 250); print(pd.DataFrame(FIN).round(3).to_string(index=False))
