@@ -14,6 +14,9 @@ from multiprocessing import Pool
 from scipy.optimize import minimize_scalar
 import explore_params as ep, final_compare as fc, tro_damp as td, bc_sweep_fine as bf, tsi_check as tc
 OUT = fc.OUT; W = 7.7
+# 표면온도 허용 오차 (센서 정확도 ±0.1~0.2 K): 학습 표면온도 RMSE 가 TOL 아래면 벌점 없음 → 그 안에서는 열류가 고름.
+# TOL = 0 이면 처음 방식 (결과 joint_fit_strict*: 501호에서 표면온도 0.003 K 차이 때문에 열류에 확실히 좋은 복도 완화를 버림).
+TOL = float(os.environ.get("TOL", 0.1))
 G = {"tr_off": np.round(np.arange(-0.4, 1.201, 0.1), 2), "hci": np.array([1.0, 1.25, 1.5, 1.7, 2.0, 2.25, 2.5, 2.75, 3.0, 3.5, 4.0]),
      "tr_shift": np.arange(-150, 1, 15.), "c": np.round(np.arange(0, 0.401, 0.04), 2), "ti_off": np.round(np.arange(-0.5, 0.501, 0.1), 2)}
 START = dict(hci=1.7, tr_shift=-60.0, c=0.0, ti_off=0.0, to_off=0.0, tr_off=0.3)
@@ -33,7 +36,7 @@ def ev(a):
     q, T, U = tc.sim_tsi(u, p, float(res.x), wi); qm, m = ep.data(u)[2], ep.data(u)[5]; Tm = ep.tsi(u); day = np.arange(len(q)) / 1440
     tr = ep.data(u)[3][wi]; ok = m & (day >= 180 / 1440); rq, rt = q - qm, T - Tm
     ms = lambda r, w: float(np.mean(r[ok & w] ** 2))
-    return dict(unit=u, N=N, **x, lam=float(res.x), U=U, J=ms(rq, tr) + W ** 2 * ms(rt, tr),
+    return dict(unit=u, N=N, **x, lam=float(res.x), U=U, J=ms(rq, tr) + W ** 2 * max(0.0, ms(rt, tr) ** .5 - TOL) ** 2,
                 q_train=ms(rq, tr) ** .5, q_after=ms(rq, day >= N) ** .5, tsi_train=ms(rt, tr) ** .5, tsi_after=ms(rt, day >= N) ** .5,
                 tsi_bias_after=float(np.mean(rt[ok & (day >= N)])), q_d24_27=ms(rq, (day >= 3) & (day < 7)) ** .5, q_d28=ms(rq, day >= 7) ** .5)
 
