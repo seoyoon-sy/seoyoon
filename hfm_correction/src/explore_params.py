@@ -94,7 +94,14 @@ def sim(u, p, lam):
     hci, eps_i = p["hci"], p["eps_i"]
     if p["tsi_bc"] > 0:                                   # 실내 경계 = 실측 표면온도 Tsi (대류계수를 아주 크게, 복사 없음)
         Tis, Tri, hci, eps_i = tsi(u), None, 1e4, 1e-6
-    b = w.simulate(L, Tis, To, hci=hci, hco=p["hco"], eps_i=eps_i, Tri=Tri, Tro=Tro); hi, ho = b["hi_tot"].mean(), b["ho_tot"].mean()
+    sp = int(p.get("spin", 0) * 1440)                     # 예열: 첫날 입력을 앞에 반복해 붙여 초기 상태를 만든다
+    if sp:
+        pre = lambda x: None if x is None else np.concatenate([np.tile(x[:1440], sp // 1440 + 1)[-sp:], x])
+        b = w.simulate(L, pre(Tis), pre(To), hci=hci, hco=p["hco"], eps_i=eps_i, Tri=pre(Tri), Tro=pre(Tro))
+        b = {k: (v[sp:] if isinstance(v, np.ndarray) and v.ndim == 1 and len(v) == n + sp else v) for k, v in b.items()}
+    else:
+        b = w.simulate(L, Tis, To, hci=hci, hco=p["hco"], eps_i=eps_i, Tri=Tri, Tro=Tro)
+    hi, ho = b["hi_tot"].mean(), b["ho_tot"].mean()
     global LAST; LAST = b
     tau, V = w.modes(L, hi, ho); hrb = b["hri"].mean() / eps_i
     M = [w.simulate(L, z, z, rad="linear", hrb=hrb, T_init=V[:, j], hci=hci, hco=p["hco"], eps_i=eps_i)["q_in"] for j in (0, 1)]
