@@ -9,9 +9,10 @@ from multiprocessing import Pool
 from scipy.optimize import minimize_scalar
 import explore_params as ep, final_compare as fc, tro_damp as td
 OUT = fc.OUT; F = OUT / "bc_sweep_fine.csv"; NS = [3, 7]
-SW = {"ti_off": np.round(np.arange(-1.5, 1.501, 0.05), 3), "tr_off": np.round(np.arange(-2, 2.001, 0.1), 2),
-      "hci": np.round(np.arange(0.3, 4.001, 0.1), 2), "to_off": np.round(np.arange(-2, 2.001, 0.1), 2),
-      "hco": np.round(np.arange(2, 12.001, 0.25), 2), "c": np.round(np.arange(0, 0.601, 0.02), 2)}
+SW = {"ti_off": np.round(np.arange(-1.5, 1.501, 0.1), 3), "tr_off": np.round(np.arange(-2, 2.001, 0.2), 2),
+      "hci": np.round(np.r_[0.3, np.arange(0.5, 4.001, 0.25)], 2), "to_off": np.round(np.arange(-2, 2.001, 0.2), 2),
+      "hco": np.round(np.arange(2, 12.001, 0.5), 2), "c": np.round(np.arange(0, 0.601, 0.04), 2)}
+# 처음엔 0.05 K 간격으로 시작했으나 607호에서 0.05 와 0.1 간격 곡선이 같은 모양 (매끈, 단조) → 0.1 K 급 간격으로 충분
 
 
 def base(u, N):
