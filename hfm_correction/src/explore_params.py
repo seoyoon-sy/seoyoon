@@ -91,6 +91,8 @@ def sim(u, p, lam):
     Tri = (shift(lag(Tis, p["tr_lag"]), p["tr_shift"]) + p["tr_off"] + p["tr_gain"] * (Tis - p["gain_ref"])
            if (p["tr_lag"] > 0 or p["tr_shift"] != 0 or p["tr_off"] != 0 or p["tr_gain"] != 0) else None)
     Tro = lag(To, p["tro_lag"]) if p["tro_lag"] > 0 else None
+    if p.get("tro_damp", 0):                              # 복도 복사온도 = 복도 공기온도 변동을 줄인 값 (주변 벽은 덜 식음)
+        Tro = To + p["tro_damp"] * (p["tro_ref"] - To)
     hci, eps_i = p["hci"], p["eps_i"]
     if p["tsi_bc"] > 0:                                   # 실내 경계 = 실측 표면온도 Tsi (대류계수를 아주 크게, 복사 없음)
         Tis, Tri, hci, eps_i = tsi(u), None, 1e4, 1e-6
