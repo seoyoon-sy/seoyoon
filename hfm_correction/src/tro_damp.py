@@ -4,7 +4,7 @@ import numpy as np, pandas as pd
 from multiprocessing import Pool
 import explore_params as ep, final_compare as fc
 from calibrate_cap import parabola
-OUT = fc.OUT; S0 = pd.read_csv(OUT / "summary.csv", dtype={"unit": str}); CS = [0, .2, .4, .6, .8, 1.0]
+OUT = fc.OUT; S0 = pd.read_csv(OUT / "summary.csv", dtype={"unit": str}); CS = [float(x) for x in sys.argv[1].split(",")] if len(sys.argv) > 1 else [0, .2, .4, .6, .8, 1.0]
 
 
 def P(u, c):
@@ -22,4 +22,4 @@ def job(a):
 if __name__ == "__main__":
     fc.prep()
     with Pool(4) as pool: R = pool.map(job, [(u, c) for u in ep.UNITS for c in CS])
-    T = pd.DataFrame(R); T.to_csv(OUT / "tro_damp.csv", index=False); print(T.round(3).to_string(index=False))
+    T = pd.DataFrame(R); T.to_csv(OUT / ("tro_damp_fine.csv" if len(sys.argv) > 1 else "tro_damp.csv"), index=False); print(T.round(3).to_string(index=False))
