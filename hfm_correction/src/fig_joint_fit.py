@@ -26,9 +26,10 @@ def job(a):
 
 if __name__ == "__main__":
     matplotlib, plt = fc._plt(); fc.prep()
-    with Pool(4) as pool: R = pool.map(job, [c for N in bf.NS for u in UN for c in cases(u, N)])
+    NS = [N for N in bf.NS if set(UN) <= set(JF[JF.N == N].unit)]     # 세 호실이 다 끝난 학습일만 (계산 중에도 그릴 수 있게)
+    with Pool(4) as pool: R = pool.map(job, [c for N in NS for u in UN for c in cases(u, N)])
     COL = {"hfm": fc.COL["hfm"], "tr_shift": fc.COL["tr_shift"], "hci25": "#6a4ce2", "joint": "#257de0"}; rows = []
-    for N in bf.NS:
+    for N in NS:
         fig, ax = plt.subplots(6, 2, figsize=(20, 25), gridspec_kw=dict(width_ratios=[2.4, 1]))
         for i, u in enumerate(UN):
             d = ep.mv.get(u, True)[0]; qm, m = ep.data(u)[2], ep.data(u)[5]; Tm = ep.tsi(u); n = len(qm); day = np.arange(n) / 1440
