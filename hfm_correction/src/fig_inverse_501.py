@@ -1,0 +1,26 @@
+import sys; sys.path.insert(0, "src")
+import pickle, numpy as np, pandas as pd, explore_params as ep, final_compare as fc
+OUT = fc.OUT; fc.prep(); matplotlib, plt = fc._plt()
+A = pickle.load(open(OUT / "inverse_501_all.pkl", "rb")); G = pickle.load(open(OUT / "inverse_501.pkl", "rb"))
+R = pd.read_csv(OUT / "inverse_501_all.csv"); R2 = pd.read_csv(OUT / "inverse_501.csv")
+d = ep.mv.get("501", True)[0]; t = d.index; m = ep.data("501")[5]; Ti = ep.data("501")[0]; qm = ep.data("501")[2]; gap = d.ti_filled.values
+k = list(A["Q"]); fig, ax = plt.subplots(2, 1, figsize=(14, 9.5), sharex=True)
+df = pd.DataFrame({"meas": qm, "a": A["Q"][k[0]], "b": A["Q"][k[1]], "c": G["Q"][k[2]], "d": A["Q"][k[2]]}, index=t).where(np.repeat(m[:, None], 5, 1)).resample("30min").mean()
+a = ax[0]; a.plot(df.index, df.meas, c="#191919", lw=1.7, label="실측")
+a.plot(df.index, df.a, c=fc.COL["tr_shift"], lw=1.1, label=f"λ + 복사온도 이동 (시트 Ti)  → 12/28~ {R.d28[0]:.2f}, 4일째~ {R.after3[0]:.2f}")
+a.plot(df.index, df.b, c="#c2185b", lw=1.1, label=f"+ 표면온도 오프셋  → 12/28~ {R.d28[1]:.2f}, 4일째~ {R.after3[1]:.2f}")
+a.plot(df.index, df.c, c="#00a3d9", lw=1.1, label=f"+ 12/24~27 만 열류로 역산  → 12/28~ {R2.d28[2]:.2f} (오히려 나빠짐)")
+a.plot(df.index, df.d, c="#9aa0a6", lw=1, ls="--", label="(진단용) 4일째~ 전부 열류로 역산: 열류를 넣었으니 당연히 맞음, 예측 아님")
+a.set_ylabel("열류, W/m²"); a.legend(frameon=False, fontsize=8.5, loc="lower left"); a.set_title("① 501호 열류 (학습 3일)", loc="left")
+need = Ti + A["OFF"] + A["add"]; tso = Ti + A["OFF"]; cut = Ti + G["OFF"] + G["add"]
+b = ax[1]; b.plot(t[m | gap], Ti[m | gap], c="#191919", lw=1.1, label="시트 실내온도 (공백 구간은 시트에 채워진 값)")
+b.plot(t, tso, c="#c2185b", lw=1, label="시트 + 표면온도 오프셋 (열류 안 씀)")
+b.plot(t, need, c="#9aa0a6", lw=1.6, ls="--", label="열류를 맞추려면 필요한 실내온도 (6시간 단위 역산, 진단용)")
+b.axvspan(t[gap][0], t[gap][-1], color="#f2c94c", alpha=.25, lw=0, label="실내온도 측정 공백")
+b.set_ylabel("°C"); b.legend(frameon=False, fontsize=8.5, loc="lower right")
+b.set_title("② 열류가 요구하는 실내온도: 12/24~28 은 센서보다 최대 0.5~0.8 K 낮고, 12/29 이후는 센서와 거의 같음", loc="left")
+for a in ax:
+    a.grid(alpha=.25); a.axvspan(t[0], t[0] + pd.Timedelta(days=3), color="#257de0", alpha=.08, lw=0)
+    for s in ("top", "right"): a.spines[s].set_visible(False)
+ax[-1].xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%m/%d"))
+fig.tight_layout(); fig.savefig(OUT / "fig_inverse_501.png", dpi=140)
