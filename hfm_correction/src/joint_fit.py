@@ -1,5 +1,7 @@
 """호실마다 경계조건을 자유롭게 (열류 + 표면온도 동시에 맞춤). 학습 3일·7일 첫 창.
-조절 인자: 실내 대류계수 hci, 복사온도 시간 이동, 복도 복사온도 완화 c, 실내온도 오프셋, 복도온도 오프셋 (+ λ).
+조절 인자: 실내 대류계수 hci, 복사온도 시간 이동, 복도 복사온도 완화 c, 실내온도 오프셋 (+ λ).
+복도온도 오프셋은 뺌: 첫 실행(joint_fit_tooff_free*)에서 +1 K 끝값을 골랐는데 검증 열류는 그대로이고 U 만 7 % 올라감
+(복도온도를 1 K 올리면 온도차가 줄어 λ 가 그만큼 커지는 맞바꿈일 뿐, 데이터로 구분 안 됨) → 실측 복도온도를 그대로 씀.
 λ 는 열류로 (Brent), 나머지는 학습 구간 목적함수 J = 열류 MSE + (7.7 x 표면온도)^2 MSE 최소로 좌표 하강 (한 인자씩 격자, 바뀌지 않을 때까지).
 7.7 W/m²K = ISO 6946 실내 표면 열전달계수 (Rsi 0.13): 표면온도 0.1 K 오차 = 열류 0.77 W/m² 오차로 환산.
 결과: joint_fit_evals.csv (모든 평가), joint_fit.csv (호실·학습일별 최종)."""
@@ -10,8 +12,9 @@ from scipy.optimize import minimize_scalar
 import explore_params as ep, final_compare as fc, tro_damp as td, bc_sweep_fine as bf, tsi_check as tc
 OUT = fc.OUT; W = 7.7
 G = {"hci": np.round(np.arange(1.0, 4.001, 0.25), 2), "tr_shift": np.arange(-150, 1, 15.), "c": np.round(np.arange(0, 0.401, 0.04), 2),
-     "ti_off": np.round(np.arange(-1, 1.001, 0.1), 2), "to_off": np.round(np.arange(-1, 1.001, 0.1), 2)}
+     "ti_off": np.round(np.arange(-1, 1.001, 0.1), 2)}
 START = dict(hci=2.5, tr_shift=-60.0, c=0.0, ti_off=0.0, to_off=0.0)
+SHIFT0 = {"607": -90.0, "606": -75.0, "501": -45.0}
 
 
 def P(u, N, x):
@@ -37,7 +40,7 @@ if __name__ == "__main__":
     with Pool(4) as pool:
         for N in bf.NS:
             for u in ep.UNITS:
-                x = dict(START); best = pool.map(ev, [(u, N, x)])[0]; E.append({**best, "step": "start"})
+                x = {**START, "tr_shift": SHIFT0[u]}; best = pool.map(ev, [(u, N, x)])[0]; E.append({**best, "step": "start"})
                 for it in range(4):
                     changed = False
                     for k, g in G.items():
