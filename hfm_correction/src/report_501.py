@@ -2,8 +2,8 @@
 import sys; sys.path.insert(0, "src")
 import numpy as np, pandas as pd, explore_params as ep, final_compare as fc, tro_damp as td
 OUT = fc.OUT; u = "501"; fc.prep(); matplotlib, plt = fc._plt()
-T = pd.concat([pd.read_csv(OUT / "tro_damp.csv", dtype={"unit": str}), pd.read_csv(OUT / "tro_damp_fine.csv", dtype={"unit": str})], ignore_index=True)
-T = T[T.unit == u]; b0 = T[T.c == 0].iloc[0]; b1 = T.loc[T.train_sse.idxmin()]
+T = pd.read_csv(OUT / "tro_damp_fine2.csv", dtype={"unit": str}); T = T[T.unit == u]
+b0 = T[T.c == 0].iloc[0]; b1 = T.loc[T.train.idxmin()]                       # c 는 학습 3일 오차 최소 (0.02 간격)
 d = ep.mv.get(u, True)[0]; qm, tr, m = ep.data(u)[2], ep.data(u)[3][0], ep.data(u)[5]; day = np.arange(len(qm)) / 1440
 Pr = pd.read_csv(OUT / f"pred_{u}_train3.csv", index_col=0); S0 = td.S0[(td.S0.unit == u) & (td.S0.train_days == 3)]
 q0, U0 = fc.predict(u, td.P(u, 0.0), float(b0.lam), 0); q1, U1 = fc.predict(u, td.P(u, float(b1.c)), float(b1.lam), 0)
