@@ -39,7 +39,7 @@ d.plot(h,xx[k],color='tab:orange',lw=2.2,label='실내 최근 상승분 (실내 
 d.plot(h,y[k],color='k',lw=2.2,label='표면온도차가 정상보다 큰 정도 (튐)')
 d.plot(h,0.769*xx[k],color='tab:red',lw=1.6,ls='--',label='주황 곡선 × 0.769')
 d.axhline(0,color='0.5',lw=0.8); d.set_xlim(-12,120)
-d.set_xlabel('실내를 13 -> 20 ℃로 올린 뒤 시간 (h)  [VOLTRA, 바깥 0 ℃ 고정]'); d.set_ylabel('%')
+d.set_xlabel('실내를 13 -> 20 ℃로 올린 뒤 시간 (h)  [모사기, 바깥 0 ℃ 고정]'); d.set_ylabel('%')
 d.set_title('④ β: 튐(검정)이 실내 최근 상승분(주황)의 몇 배인가 -> 0.769배',loc='left',fontsize=14)
 d.legend(loc='upper right',fontsize=11)
 d.text(50,14,'두 곡선이 같은 모양으로 줄어듦\n-> 한 숫자(β)를 곱하면 겹침\n학습 30벽의 β 중앙값 = 0.846',fontsize=12.5,bbox=dict(fc='0.95',ec='0.6',boxstyle='round'))

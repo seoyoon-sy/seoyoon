@@ -1,4 +1,4 @@
-"""실내 튐 보정 식 설명 그림. 벽 Ψ 0.748(결로방지재 λ 7.4). ①~③, ⑥ VOLTRA 비난방 시나리오, ④⑤ VOLTRA 실내 계단 실험."""
+"""실내 튐 보정 식 설명 그림. 벽 Ψ 0.748(결로방지재 λ 7.4). ①~③, ⑥ VOLTRA 비난방 시나리오, ④⑤ 모사기 실내 계단 실험."""
 import sys; sys.argv=['x']; sys.path.insert(0,'/tmp/claude-0/s/676462878000/scratchpad/g')
 from zoo import *; from tauwall import emaf, pick
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
@@ -64,5 +64,5 @@ for lab,yv,y0,col,mk in [('보정 없음',dTs/dT,s0/d0,'0.5','o'),('바깥 몫�
 f.axvspan(2.5,3.5,color='#f8cbad',alpha=0.7); f.text(3,1.45,'난방\n직후',ha='center',fontsize=10.5); f.axhline(1,color='k',lw=0.8)
 f.set_xticks(nn); f.set_ylim(0.7,1.6); f.set_xlabel('밤 번호'); f.set_ylabel('밤 평균 비율 / 정상 데이터 중앙값'); f.legend(loc='upper right',fontsize=10.5)
 f.set_title('⑥ 결과: 난방 직후 밤도 정상값(1) 근처로',loc='left',fontsize=13)
-fig.suptitle(f'실내 튐 보정 식 풀어 보기 (벽 Ψ {PSI[W]:.3f} W/(m·K); ①②③⑥ VOLTRA 비난방 시나리오, ④⑤ VOLTRA 실내 계단 실험, 바깥 0 ℃ 일정)',fontsize=15,y=0.995)
+fig.suptitle(f'실내 튐 보정 식 풀어 보기 (벽 Ψ {PSI[W]:.3f} W/(m·K); ①②③⑥ VOLTRA 비난방 시나리오, ④⑤ 모사기 실내 계단 실험, 바깥 0 ℃ 일정)',fontsize=15,y=0.995)
 fig.savefig(OUT+'실내튐보정_식설명.png',dpi=200,bbox_inches='tight'); print('ok')

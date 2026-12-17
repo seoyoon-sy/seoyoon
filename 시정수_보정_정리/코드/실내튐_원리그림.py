@@ -1,4 +1,4 @@
-"""실내 튐 보정(방법 C)의 원리 그림 4장. 학습 30벽 계단 응답(VOLTRA) + VOLTRA 비난방 시나리오."""
+"""실내 튐 보정(방법 C)의 원리 그림 4장. 학습 30벽 계단 응답(모사기) + VOLTRA 비난방 시나리오."""
 import sys; sys.argv=['x']; sys.path.insert(0,'/tmp/claude-0/s/676462878000/scratchpad/g')
 from zoo import *; from tauwall import emaf, pick
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
@@ -49,5 +49,5 @@ d.text(1.5,1.56,'비난방',ha='center'); d.text(3,1.56,'난방 직후',ha='cent
 d.axhline(1,color='k',lw=0.8); d.set_xlim(0.5,10.5); d.set_ylim(0.55,1.6); d.set_xticks(range(1,11))
 d.set_xlabel('밤 번호 (VOLTRA 비난방 시나리오)'); d.set_ylabel('밤 평균 비율 / 같은 벽 정상 데이터(20 ℃ 30일) 중앙값')
 d.set_title('④ 실제 시나리오: 난방 직후 밤의 튐이 줄어듦',loc='left',fontsize=12.5); d.legend(loc='lower left',fontsize=10.5)
-fig.suptitle(f'실내 튐 보정의 원리 (벽 Ψ {PSI[W]:.3f} W/(m·K), 결로방지재 λ 7.4; ③은 학습 30벽, 계단 응답은 VOLTRA 실내 13 -> 20 ℃, 바깥 0 ℃ 일정)',fontsize=13.5,y=0.995)
+fig.suptitle(f'실내 튐 보정의 원리 (벽 Ψ {PSI[W]:.3f} W/(m·K), 결로방지재 λ 7.4; ③은 학습 30벽, 계단 응답은 모사기 실내 13 -> 20 ℃, 바깥 0 ℃ 일정)',fontsize=13.5,y=0.995)
 fig.tight_layout(); fig.savefig(OUT+'실내튐보정_원리.png',dpi=200); plt.close(fig)
