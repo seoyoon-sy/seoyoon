@@ -10,7 +10,7 @@ sys.path.insert(0,'/tmp/claude-0/s/676462878000/scratchpad/g/v2'); from lagE imp
 import lagC; IA=lagC.IX(lagC.DSEL['A']); DA=lagC.DSEL['A']
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt, matplotlib.dates as mdates
 from matplotlib.lines import Line2D
-win='14h'; I=idx(win); NAME='KNN3'
+win='14h'; I=idx(win); NAME=os.environ.get('MNAME','KNN3'); LBL={'2차다항':'2nd-order polynomial','ANN':'ANN','KNN3':'KNN','RF':'RF','SVR':'SVR'}[NAME]; FN={'2차다항':'Poly2','ANN':'ANN','KNN3':'KNN','RF':'RF','SVR':'SVR'}[NAME]
 TW={s:pick(VD['normal'][s],win) for s in TRAIN}
 def hourly(c,s,mode):
     r=rep_of(VD['normal'][s],win); Ti,To=c['Tin'],c['Tout']; dT=Ti-To; dTs=c['Tp']-c['T'][:,r]
@@ -56,14 +56,14 @@ for txt in [True,False]:
             ax.text(0.01,0.03,'MAPE (nights 3–30)  '+'\n           '.join(lines),transform=ax.transAxes,fontsize=11.5,linespacing=1.3,bbox=dict(fc='white',ec='0.5',lw=0.8,pad=3))
         else: ax.set_xticklabels([]); ax.set_yticklabels([])
     if txt:
-        fig.text(0.012,0.48,'Predicted Ψ, KNN (W/(m·K))',rotation=90,va='center',fontsize=19)
+        fig.text(0.012,0.48,f'Predicted Ψ, {LBL} (W/(m·K))',rotation=90,va='center',fontsize=19)
         fig.suptitle('Non-heating scenario (VOLTRA), leave-one-wall-out, 14h, trained VOLTRA 20 °C only (2 inputs)\noutdoor time lag without weather data: all sensors 18–07 h, first 10 h for the lag only, night mean over 04–07 h',fontsize=17,y=0.995)
         H=[Line2D([],[],ls='--',color='k',label='Actual Ψ'),Line2D([],[],ls='',label=' ')]
         H+=[Line2D([],[],marker=ST[m]['mk'],color='k',mfc=ST[m]['mf'],ms=9,label=('14h night mean, ' if m=='none' else 'Night mean, ')+ST[m]['lab']) for m in ['none','A']]
         H+=[Line2D([],[],ls='',marker='o',ms=6,color=ST['none']['dc'],label='Hourly, no τ'),Line2D([],[],ls='',marker='o',ms=6,color=ST['A']['dc'],label='Hourly, '+ST['A']['lab']+'')]
         fig.legend(handles=H,loc='upper center',bbox_to_anchor=(0.53,0.955),ncol=3,fontsize=12.5,frameon=True,edgecolor='k',fancybox=False)
-    fig.savefig(O+f'hi8_KNN_noTau_vs_lagSplitA_noWeather_trainVOLTRA20{"" if txt else "_notext"}.png',dpi=300); plt.close(fig)
+    fig.savefig(O+f'hi8_{FN}_noTau_vs_lagSplitA_noWeather_trainVOLTRA20{"" if txt else "_notext"}.png',dpi=300); plt.close(fig)
 S=pd.DataFrame(rows,columns=['벽','Ψ','방법','MAPE_시간별(%)','MAPE_밤평균(%)','RMSE_밤평균'])
-S.to_excel(O+'hi8_KNN_나눠쓰기A_수치.xlsx',index=False)
+S.to_excel(O+f'hi8_{FN}_나눠쓰기A_수치.xlsx',index=False)
 print(S.groupby('방법')[['MAPE_시간별(%)','MAPE_밤평균(%)','RMSE_밤평균']].mean().round(3).to_string())
 print({s:TW[s] for s in W8})
