@@ -1,0 +1,15 @@
+실측 기상(서울 ASOS 2026 여름) EnergyPlus 실행 — PV 보정과 실측 비교용
+
+기상파일: SEOUL_ASOS108_2026summer_AMY.epw
+  - 2026-07-01 ~ 08-10은 서울 ASOS(108) 실측: 기온, 습도(→이슬점), 풍속·풍향, 수평면 일사
+  - 직달/확산 일사는 수평면 일사에서 Erbs 식으로 분리 (추정), 기압 100.5 kPa 고정, 운량은 일조로 추정
+  - 나머지 기간은 IWEC 인천 그대로 (RunPeriod 7/6~8/9 밖이라 결과에 영향 없음)
+
+IDF 2개 (기존과 같고 두 가지만 다름: PV 0.38 kW → 90 kW, 시간별 PV 출력 추가)
+ 1) 07_AMY_baseline_PV90kW.idf            일반 냉방
+ 2) 07_AMY_precool_0700_24.5_PV90kW.idf   07시 예냉
+
+명령 예:
+ "C:\EnergyPlusV26-1-0\energyplus.exe" -w SEOUL_ASOS108_2026summer_AMY.epw -d out\07_AMY_baseline -r 07_AMY_baseline_PV90kW.idf
+
+보내 줄 것: out\<케이스>\eplusout.csv (실패하면 eplusout.err)
