@@ -1,0 +1,126 @@
+{
+  "modelType": "simplified setpoint-driven two-state RC surrogate",
+  "timeStepMinutes": 15,
+  "trainingEndIndex": 2688,
+  "trainingPeriod": "07-06 to 08-02",
+  "testPeriod": "08-03 to 08-09",
+  "fittedSource": "EnergyPlus simulated data",
+  "parameters": {
+    "outdoorAirGain": 0.033477415324746504,
+    "massAirGain": 0.3308044886104835,
+    "outdoorMassGain": 0.0020150214698576416,
+    "airMassGain": 0.002685639539400947,
+    "solarAirGain": 0.1109863494477418,
+    "solarMassGain": 0.04828530094347638,
+    "occupiedInternalGain": 0.5658905825630506,
+    "occupiedExtraOutdoorGain": 0.06290362205918801,
+    "coolingTempGain": 0.6135790421966963,
+    "sensibleCapReference": 4.038507776087429,
+    "capOutdoorSensitivity": 0.05000340808373982,
+    "capHumiditySensitivity": 0.2940575165885001,
+    "controllerResponse": 0.9587834072656859,
+    "initialMassOffset": 0.46809898648798076
+  },
+  "cost": 0.1075219879594284,
+  "stats": [
+    {
+      "caseName": "baseline",
+      "train": {
+        "n": 720,
+        "tempMAE": 0.1435690518237879,
+        "tempRMSE": 0.2525020980397608,
+        "tempBias": 0.03434506067458868,
+        "tempMaxAE": 2.001328387775448,
+        "coolingMAE": 0.33315025794275255,
+        "coolingRMSE": 0.41108711649413116,
+        "coolingMean": 2.6251998643944767
+      },
+      "test": {
+        "n": 180,
+        "tempMAE": 0.545248369619215,
+        "tempRMSE": 0.7376965353919149,
+        "tempBias": 0.44561570163917485,
+        "tempMaxAE": 2.911404051799611,
+        "coolingMAE": 0.16122423960518867,
+        "coolingRMSE": 0.22370305497804197,
+        "coolingMean": 2.6489450083504487
+      },
+      "testAll": {
+        "n": 672,
+        "tempMAE": 0.2914228435149762,
+        "tempRMSE": 0.43331097292435866,
+        "tempBias": 0.1677628980414143,
+        "tempMaxAE": 2.911404051799611,
+        "coolingMAE": 0.04318506417996125,
+        "coolingRMSE": 0.11577733032001195,
+        "coolingMean": 0.7095388415224416
+      }
+    },
+    {
+      "caseName": "fixed_precooling",
+      "train": {
+        "n": 720,
+        "tempMAE": 0.17032102194848853,
+        "tempRMSE": 0.29459024131880585,
+        "tempBias": 0.022796819461994706,
+        "tempMaxAE": 1.986857336356163,
+        "coolingMAE": 0.34650487749540376,
+        "coolingRMSE": 0.446184719067052,
+        "coolingMean": 2.6684126637427803
+      },
+      "test": {
+        "n": 180,
+        "tempMAE": 0.6046900304328342,
+        "tempRMSE": 0.7975179704486673,
+        "tempBias": 0.5504820348706987,
+        "tempMaxAE": 2.928676037929435,
+        "coolingMAE": 0.1699210625422002,
+        "coolingRMSE": 0.23477091383808363,
+        "coolingMean": 2.6826517941270684
+      },
+      "testAll": {
+        "n": 672,
+        "tempMAE": 0.3177102319914392,
+        "tempRMSE": 0.4674004747692481,
+        "tempBias": 0.2297798271311829,
+        "tempMaxAE": 2.928676037929435,
+        "coolingMAE": 0.04551457032380363,
+        "coolingRMSE": 0.12150549148124462,
+        "coolingMean": 0.7185674448554649
+      }
+    },
+    {
+      "caseName": "measured_pv_precooling",
+      "train": {
+        "n": 720,
+        "tempMAE": 0.21210682545140785,
+        "tempRMSE": 0.39240793042065863,
+        "tempBias": 0.0706198080503113,
+        "tempMaxAE": 2.4201449474819228,
+        "coolingMAE": 0.3460962729276629,
+        "coolingRMSE": 0.43295600057588335,
+        "coolingMean": 2.683627656104942
+      },
+      "test": {
+        "n": 180,
+        "tempMAE": 0.6258674597554801,
+        "tempRMSE": 0.8313293116211695,
+        "tempBias": 0.5722505337784209,
+        "tempMaxAE": 2.9388648549724365,
+        "coolingMAE": 0.14842516168322054,
+        "coolingRMSE": 0.20834320245598312,
+        "coolingMean": 2.6840921717237953
+      },
+      "testAll": {
+        "n": 672,
+        "tempMAE": 0.32653289173521616,
+        "tempRMSE": 0.4848118160755598,
+        "tempBias": 0.24303479761447258,
+        "tempMaxAE": 2.9388648549724365,
+        "coolingMAE": 0.03975673973657693,
+        "coolingRMSE": 0.107827851403474,
+        "coolingMean": 0.7189532602831595
+      }
+    }
+  ]
+}

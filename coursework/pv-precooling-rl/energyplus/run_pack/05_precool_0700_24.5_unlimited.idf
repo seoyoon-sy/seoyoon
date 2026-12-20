@@ -1,0 +1,630 @@
+! Single-zone classroom, 48 m2, 30 occupants, 0.38 kWp PV. EnergyPlus 26.1. Reference: 26 C during all occupied hours.
+! Use the matching Incheon TMYx EPW supplied for the comparison.
+
+Version,
+  26.1;
+
+SimulationControl,
+  No,
+  No,
+  No,
+  No,
+  Yes;
+
+Building,
+  PV Classroom Study,
+  0,
+  City,
+  0.04,
+  0.4,
+  FullExterior,
+  25,
+  6;
+
+Timestep,
+  4;
+
+RunPeriod,
+  Summer comparison,
+  7,
+  6,
+  ,
+  8,
+  9,
+  ,
+  Monday,
+  No,
+  No,
+  No,
+  Yes,
+  Yes;
+
+GlobalGeometryRules,
+  UpperLeftCorner,
+  CounterClockWise,
+  World;
+
+ScheduleTypeLimits,
+  Fraction,
+  0,
+  1,
+  Continuous,
+  Dimensionless;
+
+ScheduleTypeLimits,
+  Temperature,
+  -60,
+  100,
+  Continuous,
+  Temperature;
+
+ScheduleTypeLimits,
+  Thermostat Control,
+  0,
+  4,
+  Discrete,
+  Control;
+
+ScheduleTypeLimits,
+  Positive Value,
+  0.001,
+  1000,
+  Continuous,
+  Dimensionless;
+
+Schedule:Constant,
+  Always On,
+  Fraction,
+  1;
+
+Schedule:Constant,
+  Always Off,
+  Fraction,
+  0;
+
+Schedule:Constant,
+  Cooling Mode,
+  Thermostat Control,
+  2;
+
+Schedule:Constant,
+  Cooling COP,
+  Positive Value,
+  3.0;
+
+Schedule:Constant,
+  Metabolic Activity,
+  Positive Value,
+  120;
+
+Schedule:Compact,
+  Occupied and Cooling Available,
+  Fraction,
+  Through: 12/31,
+  For: Weekdays,
+  Until: 09:00,
+  0,
+  Until: 18:00,
+  1,
+  Until: 24:00,
+  0,
+  For: AllOtherDays,
+  Until: 24:00,
+  0;
+
+Schedule:Compact,
+  Cooling Setpoint,
+  Temperature,
+  Through: 12/31,
+  For: Weekdays,
+  Until: 07:00,
+  26.0,
+  Until: 09:00,
+  24.5,
+  Until: 24:00,
+  26.0,
+  For: AllOtherDays,
+  Until: 24:00,
+  26.0;
+
+Schedule:Compact,
+  Cooling Available,
+  Fraction,
+  Through: 12/31,
+  For: Weekdays,
+  Until: 07:00,
+  0,
+  Until: 18:00,
+  1,
+  Until: 24:00,
+  0,
+  For: AllOtherDays,
+  Until: 24:00,
+  0;
+
+Material,
+  Gypsum,
+  Smooth,
+  0.013,
+  0.17,
+  800,
+  1090,
+  0.9,
+  0.6,
+  0.6;
+
+Material,
+  Mineral Wool,
+  MediumRough,
+  0.09,
+  0.038,
+  38,
+  840,
+  0.9,
+  0.6,
+  0.6;
+
+Material,
+  Concrete,
+  MediumRough,
+  0.14,
+  1.4,
+  2200,
+  880,
+  0.9,
+  0.58,
+  0.58;
+
+Material,
+  Roof Membrane,
+  Smooth,
+  0.004,
+  0.17,
+  1120,
+  1460,
+  0.9,
+  0.67,
+  0.67;
+
+Construction,
+  Exterior Wall,
+  Mineral Wool,
+  Concrete,
+  Gypsum;
+
+Construction,
+  Exterior Roof,
+  Roof Membrane,
+  Mineral Wool,
+  Concrete,
+  Gypsum;
+
+Construction,
+  Interior Floor,
+  Concrete;
+
+WindowMaterial:SimpleGlazingSystem,
+  Double Glass,
+  2.6,
+  0.45,
+  0.63;
+
+Construction,
+  Window Construction,
+  Double Glass;
+
+Zone,
+  Classroom,
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  3,
+  144,
+  48;
+
+BuildingSurface:Detailed,
+  South Wall,
+  Wall,
+  Exterior Wall,
+  Classroom,
+  ,
+  Outdoors,
+  ,
+  SunExposed,
+  WindExposed,
+  autocalculate,
+  4,
+  0,
+  0,
+  3,
+  0,
+  0,
+  0,
+  8,
+  0,
+  0,
+  8,
+  0,
+  3;
+
+BuildingSurface:Detailed,
+  East Wall,
+  Wall,
+  Exterior Wall,
+  Classroom,
+  ,
+  Outdoors,
+  ,
+  SunExposed,
+  WindExposed,
+  autocalculate,
+  4,
+  8,
+  0,
+  3,
+  8,
+  0,
+  0,
+  8,
+  6,
+  0,
+  8,
+  6,
+  3;
+
+BuildingSurface:Detailed,
+  North Wall,
+  Wall,
+  Exterior Wall,
+  Classroom,
+  ,
+  Outdoors,
+  ,
+  SunExposed,
+  WindExposed,
+  autocalculate,
+  4,
+  8,
+  6,
+  3,
+  8,
+  6,
+  0,
+  0,
+  6,
+  0,
+  0,
+  6,
+  3;
+
+BuildingSurface:Detailed,
+  West Wall,
+  Wall,
+  Exterior Wall,
+  Classroom,
+  ,
+  Outdoors,
+  ,
+  SunExposed,
+  WindExposed,
+  autocalculate,
+  4,
+  0,
+  6,
+  3,
+  0,
+  6,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  3;
+
+BuildingSurface:Detailed,
+  Roof,
+  Roof,
+  Exterior Roof,
+  Classroom,
+  ,
+  Outdoors,
+  ,
+  SunExposed,
+  WindExposed,
+  autocalculate,
+  4,
+  0,
+  6,
+  3,
+  0,
+  0,
+  3,
+  8,
+  0,
+  3,
+  8,
+  6,
+  3;
+
+BuildingSurface:Detailed,
+  Floor,
+  Floor,
+  Interior Floor,
+  Classroom,
+  ,
+  Adiabatic,
+  ,
+  NoSun,
+  NoWind,
+  autocalculate,
+  4,
+  0,
+  0,
+  0,
+  0,
+  6,
+  0,
+  8,
+  6,
+  0,
+  8,
+  0,
+  0;
+
+FenestrationSurface:Detailed,
+  South Window,
+  Window,
+  Window Construction,
+  South Wall,
+  ,
+  autocalculate,
+  ,
+  1,
+  4,
+  2.5,
+  0,
+  2.4,
+  2.5,
+  0,
+  1.0,
+  5.5,
+  0,
+  1.0,
+  5.5,
+  0,
+  2.4;
+
+People,
+  Occupants,
+  Classroom,
+  Occupied and Cooling Available,
+  People,
+  30,
+  ,
+  ,
+  0.3,
+  Autocalculate,
+  Metabolic Activity;
+
+Lights,
+  Classroom Lights,
+  Classroom,
+  Occupied and Cooling Available,
+  Watts/Area,
+  ,
+  8,
+  ,
+  0,
+  0.25,
+  0.2,
+  1,
+  Classroom Lights;
+
+ElectricEquipment,
+  Classroom Equipment,
+  Classroom,
+  Occupied and Cooling Available,
+  Watts/Area,
+  ,
+  8,
+  ,
+  0,
+  0.3,
+  0,
+  Classroom Plugs;
+
+ZoneInfiltration:DesignFlowRate,
+  Background Infiltration,
+  Classroom,
+  Always On,
+  AirChanges/Hour,
+  ,
+  ,
+  ,
+  0.3,
+  1,
+  0,
+  0,
+  0;
+
+DesignSpecification:OutdoorAir,
+  Occupied Ventilation,
+  Flow/Person,
+  0.0065,
+  0,
+  0,
+  0,
+  Occupied and Cooling Available;
+
+ZoneControl:Thermostat,
+  Classroom Thermostat,
+  Classroom,
+  Cooling Mode,
+  ThermostatSetpoint:SingleCooling,
+  Classroom Cooling Control;
+
+ThermostatSetpoint:SingleCooling,
+  Classroom Cooling Control,
+  Cooling Setpoint;
+
+ZoneHVAC:EquipmentConnections,
+  Classroom,
+  Classroom Equipment List,
+  Supply Node,
+  ,
+  Zone Node,
+  Return Node;
+
+ZoneHVAC:EquipmentList,
+  Classroom Equipment List,
+  SequentialLoad,
+  ZoneHVAC:IdealLoadsAirSystem,
+  Classroom Ideal Cooling,
+  1,
+  1;
+
+ZoneHVAC:IdealLoadsAirSystem,
+  Classroom Ideal Cooling,
+  Always On,
+  Supply Node,
+  ,
+  ,
+  50,
+  13,
+  0.0156,
+  0.0077,
+  NoLimit,
+  ,
+  ,
+  NoLimit,
+  ,
+  6500,
+  Always Off,
+  Cooling Available,
+  ConstantSensibleHeatRatio,
+  0.75,
+  None,
+  Occupied Ventilation,
+  ,
+  None,
+  NoEconomizer,
+  None,
+  ,
+  ,
+  ,
+  ,
+  DistrictHeatingWater,
+  Cooling COP,
+  Electricity;
+
+Generator:PVWatts,
+  Classroom Rooftop PV,
+  5,
+  380,
+  Standard,
+  FixedOpenRack,
+  0.14,
+  TiltAzimuth,
+  25,
+  180;
+
+ElectricLoadCenter:Generators,
+  PV Generator List,
+  Classroom Rooftop PV,
+  Generator:PVWatts,
+  380,
+  ,
+  ;
+
+ElectricLoadCenter:Inverter:PVWatts,
+  PV Inverter,
+  1.1,
+  0.96;
+
+ElectricLoadCenter:Distribution,
+  Building Electric Bus,
+  PV Generator List,
+  Baseload,
+  ,
+  ,
+  ,
+  DirectCurrentWithInverter,
+  PV Inverter;
+
+OutputControl:Files,
+  Yes;
+
+OutputControl:Timestamp,
+  Yes,
+  Yes;
+
+Output:VariableDictionary,
+  Regular,
+  Name;
+
+Output:Variable,
+  *,
+  Zone Mean Air Temperature,
+  Timestep;
+
+Output:Variable,
+  *,
+  Zone Thermostat Cooling Setpoint Temperature,
+  Timestep;
+
+Output:Variable,
+  *,
+  Zone Ideal Loads Zone Total Cooling Energy,
+  Timestep;
+
+Output:Variable,
+  *,
+  Zone Ideal Loads Supply Air Total Cooling Energy,
+  Timestep;
+
+Output:Variable,
+  *,
+  Zone Ideal Loads Supply Air Total Cooling Fuel Energy,
+  Timestep;
+
+Output:Variable,
+  *,
+  Site Outdoor Air Drybulb Temperature,
+  Timestep;
+
+Output:Variable,
+  *,
+  Site Direct Solar Radiation Rate per Area,
+  Timestep;
+
+Output:Variable,
+  *,
+  Site Diffuse Solar Radiation Rate per Area,
+  Timestep;
+
+Output:Meter,
+  Electricity:Facility,
+  Timestep;
+
+Output:Meter,
+  Cooling:Electricity,
+  Timestep;
+
+Output:Meter,
+  ElectricityProduced:Facility,
+  Timestep;
+
+Output:Meter,
+  ElectricityPurchased:Facility,
+  Timestep;
+
+Output:Meter,
+  ElectricitySurplusSold:Facility,
+  Timestep;
+
+Output:Variable,*,Zone Ideal Loads Zone Sensible Cooling Energy,Timestep;
+Output:Variable,*,Site Outdoor Air Humidity Ratio,Timestep;

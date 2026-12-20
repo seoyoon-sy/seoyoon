@@ -1,0 +1,17 @@
+True pre-cooling cases (made from GPT 01_baseline.idf; only 3 things changed)
+ 1) Cooling setpoint: weekdays [start ~ 09:00] = pre-cool temp, otherwise 26.0
+ 2) New schedule "Cooling Available" (weekdays start ~ 18:00) used ONLY by the ideal loads cooling availability.
+    People / lights / equipment / ventilation still use "Occupied and Cooling Available" (09-18).
+ 3) *_unlimited files: Cooling Limit = NoLimit (no 6.5 kW cap)
+
+Files
+ 01u_baseline_unlimited.idf          reference: normal cooling, no cap
+ 05_precool_0700_24.5_*.idf          07-09 at 24.5 C
+ 05_precool_0700_25.5_*.idf          07-09 at 25.5 C
+ 05_precool_0800_24.5_*.idf          08-09 at 24.5 C
+ *_limited6500 = same 6.5 kW cap as GPT results (compare with 01_baseline.idf)
+
+Run each with the SAME weather file used before (KOR_IN_Incheon...TMYx.2009-2023.epw), e.g.
+ "C:/EnergyPlusV26-1-0/energyplus.exe" -w Incheon_TMYx.epw -d out/05_precool_0700_24.5_unlimited -r 05_precool_0700_24.5_unlimited.idf
+
+Send back: each out/<case>/eplusout.csv (and eplusout.err if it fails).

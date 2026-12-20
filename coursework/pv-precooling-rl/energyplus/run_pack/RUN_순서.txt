@@ -1,0 +1,22 @@
+EnergyPlus 재검증 실행 목록 (발표 6번·20번 슬라이드에 들어갈 결과)
+
+[필수 3개] 모두 냉방 용량 6.5 kW 한도 (GPT 결과와 같은 조건)
+ 1) 01_baseline.idf                       일반 냉방 (09~18시 26 °C)
+ 2) 05_precool_0700_24.5_limited6500.idf  07~09시 24.5 °C 예냉 후 26 °C
+ 3) 06_RL_smooth_limited6500.idf          RL(1시간 결정 + 전환 비용)이 배운 날짜별 스케줄
+
+[선택 2개] 용량 한도 해제 (피크가 운전 방식에 따라 달라지는지 보기)
+ 4) 01u_baseline_unlimited.idf
+ 5) 05_precool_0700_24.5_unlimited.idf
+
+기상파일: 전과 같은 인천 TMYx (KOR_IN_Incheon...TMYx.2009-2023.epw)
+
+명령 예 (EnergyPlus 폴더 경로는 본인 설치 경로로):
+ "C:\EnergyPlusV26-1-0\energyplus.exe" -w Incheon_TMYx.epw -d out\01_baseline -r 01_baseline.idf
+
+또는 EP-Launch에서 IDF와 EPW를 고르고 Simulate.
+
+보내 줄 것: 각 out\<케이스>\eplusout.csv  (실패하면 eplusout.err)
+
+참고: EnergyPlus 계산은 15분 간격이고, PV는 실측 시간별 값을 후처리로 붙입니다.
+      건물 비교(PV/사용량 비율)만 하루 단위로 집계했습니다.
