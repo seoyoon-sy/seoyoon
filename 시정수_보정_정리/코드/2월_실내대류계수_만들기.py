@@ -13,7 +13,7 @@ def ema(x, tau):
     return e
 m = np.arange(20, 744); best = None
 for tau in range(4, 73, 2):
-    for sol in (0, 1):
+    for sol in (0,):  # 일사 항 제외 (2026-12-21 수정: 1월 맞춤에서 부호가 물리와 반대(+), RMSE 개선 0.0001뿐)
         X = np.c_[np.ones(len(To)), 20 - ema(To, tau)] if not sol else np.c_[np.ones(len(To)), 20 - ema(To, tau), ema(G, tau)]
         c = np.linalg.lstsq(X[m], dT[m], rcond=None)[0]; r = dT[m] - X[m] @ c; rm = np.sqrt((r ** 2).mean())
         if best is None or rm < best[0]: best = (rm, tau, sol, c, X)
