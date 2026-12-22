@@ -64,7 +64,7 @@ def build(fill,out):
     w['A6']='지금까지 계산된 벽체 수'; w['B6']='=COUNT(E12:E41)'; w['B4'].number_format='0.000'
     w['A7']='실내 온도 확인'; w['B7']='=IF(COUNT(입력1_공통!B2:B745)<744,"입력 전",IF(AND(ABS(입력1_공통!B241-10)<0.01,ABS(입력1_공통!B242-20)<0.01),"맞음","시간이 밀렸거나 파일이 다름"))'
     w['A8']='실외 온도 확인'; w['B8']='=IF(COUNT(입력1_공통!C2:C745)<744,"입력 전",IF(MAX(입력1_공통!C2:C745)-MIN(입력1_공통!C2:C745)+ABS(입력1_공통!C2)<0.01,"맞음","0 ℃가 아님"))'
-    w['A9']='비열교부 5개 확인'; w['B9']='=IF(COUNT(입력1_공통!D2:H745)=0,"입력 전",IF(COUNT(입력1_공통!D2:H745)=3720,"맞음","덜 채워짐: "&COUNT(입력1_공통!D2:H745)&"/3720"))'
+    w['A9']='비열교부 5개 확인'; w['B9']=('=IF(COUNT(입력1_공통!D2:H745)=0,"입력 전",IF(COUNT(입력1_공통!D2:H745)=3720,IF(MAX('+','.join(f'MAX(입력1_공통!{c}602:{c}745)-MIN(입력1_공통!{c}602:{c}745)' for c in 'DEFGH')+')>0.015,"흔들림: 일사 파일(0) 확인","맞음"),"덜 채워짐: "&COUNT(입력1_공통!D2:H745)&"/3720"))')
     for r in range(4,10): w.cell(r,1).font=B; w.cell(r,2).alignment=Alignment(horizontal='left')
     head(w,11,['벽체 (VOLTRA 케이스 이름)','비열교부로 쓰는 열','Ψ (W/(m·K))','대표 깊이 (실제 위치)','β','τ_i (h)','맞춤 R²','입력 확인','모사기 β (참고)','차이 (%)','넣은 시간 수'])
     for j,s in enumerate(W):
@@ -73,7 +73,7 @@ def build(fill,out):
         w.cell(r,11,f'=IF(AND($B$7="맞음",$B$8="맞음",COUNT(입력1_공통!{pc}2:{pc}745)=744),COUNT(입력2_벽체30!{qc}2:{qc}745),0)')
         w.cell(r,5,f'=IF(K{r}=744,계산!{l}{B0_+1},"")').number_format='0.000'; w.cell(r,6,f'=IF(K{r}=744,계산!{l}{B0_},"")')
         w.cell(r,7,f'=IF(K{r}=744,1-(SUMSQ(계산!{l}{Y0}:{l}{Y0+199})-MAX(계산!{l}{Z0}:{l}{Z0+119}))/DEVSQ(계산!{l}{Y0}:{l}{Y0+199}),"")').number_format='0.000'
-        T=f'입력2_벽체30!{qc}'; w.cell(r,8,f'=IF(COUNT({T}2:{qc}745)=0,"입력 전",IF(COUNT({T}2:{qc}745)<744,"744개가 아님",IF(K{r}=0,"공통 입력 확인",IF(OR({T}242-{T}241<0.3,ABS({T}241-{T}240)>0.1),"시간이 밀림: 240 h에 뛰지 않음",IF(ABS({T}745/{T}241-2)>0.1,"조건 확인: 239 h의 2배가 아님",IF(AVERAGE(입력1_공통!{pc}602:{pc}745)<=AVERAGE({T}602:{qc}745),"열이 바뀜: 비열교부보다 따뜻함",IF(MAX({T}602:{qc}745)-MIN({T}602:{qc}745)>0.3,"낮밤으로 흔들림: 일사 확인","맞음")))))))')
+        T=f'입력2_벽체30!{qc}'; w.cell(r,8,f'=IF(COUNT({T}2:{qc}745)=0,"입력 전",IF(COUNT({T}2:{qc}745)<744,"744개가 아님",IF(K{r}=0,"공통 입력 확인",IF(OR({T}242-{T}241<0.3,ABS({T}241-{T}240)>0.1),"시간이 밀림: 240 h에 뛰지 않음",IF(ABS({T}745/{T}241-2)>0.1,"조건 확인: 239 h의 2배가 아님",IF(AVERAGE(입력1_공통!{pc}602:{pc}745)<=AVERAGE({T}602:{qc}745),"열이 바뀜: 비열교부보다 따뜻함",IF(MAX({T}602:{qc}745)-MIN({T}602:{qc}745)>0.05,"흔들림: 일사(0), 실외 대류계수(16.032) 파일 확인","맞음")))))))')
         w.cell(r,9,round(float(F.loc[s,'β']),3)); w.cell(r,10,f'=IF(K{r}=744,(E{r}/I{r}-1)*100,"")').number_format='0.0'
     w.conditional_formatting.add('H12:H41',FormulaRule(formula=['AND(H12<>"맞음",H12<>"입력 전")'],fill=PatternFill('solid',bgColor='F8CBAD')))
     for c,x in zip('ABCDEFGHIJK',(46,26,13,48,10,10,10,34,14,10,12)): w.column_dimensions[c].width=x
