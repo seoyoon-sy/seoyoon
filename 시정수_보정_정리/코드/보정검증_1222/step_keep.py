@@ -11,6 +11,7 @@ def job(a):
     s,c=a; hi,ho,g,d=C[c]; fs=(S+'TO0.FTE',S+'TIstep10.FTE',ho,hi,g,d); m,pm=gen.wall(s); q=V.solver(m); q.run(V.bc(*fs,solar_shift_h=0.0)); T=np.array([q.series(f'surf_{p}')[:744] for p in SIM_POS_VOLTRA_ORDER]).T
     sp=Solver(pm); sp.run(Boundary.from_voltra_files(*fs,solar_shift_h=0.0),nsteps=744); return s,c,dict(T=T,Tp=sp.series('surf')[:744].copy(),Tin=np.asarray(q.bc.T_in)[:744].copy(),Tout=np.asarray(q.bc.T_out)[:744].copy())
 if __name__=='__main__':
-    with mp.Pool(3) as p: R=p.map(job,[(s,c) for s in W for c in C],chunksize=1)
+    with mp.Pool(3) as p: OUT=p.map(job,[(s,c) for s in W for c in C],chunksize=1)
+    pd.to_pickle(OUT,G+'bchk/step_keep.pkl')
     from common import *; from an12 import fitb
-    for s,c,v in R: t,b,r2=fitb(v,RT[s]); print(s,'|',c,'| β',round(b,3),'τ_i',t,'R²',round(r2,3),'| 600 h 이후 일반벽 흔들림',round(np.ptp(v['Tp'][600:]),3))
+    for s,c,v in OUT: t,b,r2=fitb(v,RT[s]); print(s,'|',c,'| β',round(b,3),'τ_i',t,'R²',round(r2,3),'| 600 h 이후 일반벽 흔들림',round(np.ptp(v['Tp'][600:]),3))
