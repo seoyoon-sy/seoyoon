@@ -1,0 +1,5 @@
+from common import *
+c=pd.read_pickle(O+'an_multi_cv.pkl').reset_index(); z=pd.read_pickle(O+'an_multi.pkl'); m=z['M'].reset_index(); av=lambda t,k:t.groupby(k,sort=False)[['R2','RMSE','평균차이']].mean().round(4).reset_index()
+i=pd.DataFrame({'설명':['여러달_학습_PREREG.txt 결과. RMSE와 평균차이(예측 Ψ − 정답 Ψ) 단위 W/(m·K). 바로잡은 일사의 3D 모사기 1월 30밤 + 2월 27밤, 실내 20 ℃.','판정(독립 9벽, 벽도 밤도 새것): 외기 이력에서 통과한 모델 0개 → 여러 달 학습만으로는 부족하다.','CV1 벽 하나 빼기: 같은 밤을 다른 벽으로 이미 본 상태라 새 날씨 성능이 아니다.','CV2 벽과 밤 함께 빼기: 새 날씨 성능에 해당한다.']})
+with pd.ExcelWriter('/home/user/seoyoon/시정수_보정_정리/결과_외기조건/여러달_학습_결과.xlsx') as e:
+    i.to_excel(e,sheet_name='설명',index=False); av(c,['검증','방법','달']).to_excel(e,sheet_name='교차검증30벽_평균',index=False); c.round(4).to_excel(e,sheet_name='교차검증30벽_모델별',index=False); av(m,['방법','학습','달']).to_excel(e,sheet_name='독립9벽_평균',index=False); m.round(4).to_excel(e,sheet_name='독립9벽_모델별',index=False); z['V'].round(4).to_excel(e,sheet_name='판정',index=False); z['S'].reset_index().round(4).to_excel(e,sheet_name='온도차별',index=False)
