@@ -1,0 +1,5 @@
+from common import *
+z=pd.read_pickle(O+'an_ostep.pkl'); i=pd.DataFrame({'설명':['바깥계단_지연_PREREG.txt 결과. RMSE와 평균차이(예측 Ψ − 정답 Ψ) 단위 W/(m·K). 3D 모사기, 바로잡은 일사, 실내 20 ℃. 1월 학습.','2월은 이미 여러 번 본 자료라 여기서 좋게 나와도 후보일 뿐이고, 보지 않은 날씨로 다시 확인해야 한다. 본 방법은 바꾸지 않았다.',f"대표 지연 {z['dm']} h, 대표 시정수 {z['tm']} h (30벽 중앙값)."]})
+with pd.ExcelWriter('/home/user/seoyoon/시정수_보정_정리/결과_외기조건/바깥계단_지연_결과.xlsx') as e:
+    i.to_excel(e,sheet_name='설명',index=False); z['R'].round(4).to_excel(e,sheet_name='벽체별_지연_시정수',index=False); pd.DataFrame({'계단 뒤 시간 (h)':np.arange(len(z['G'])),'대표 반응 g(k)':z['G']}).round(4).to_excel(e,sheet_name='대표_반응곡선',index=False)
+    t=z['T'].reset_index(); t.groupby(['시험','이력'],sort=False)[['1월 R2','1월 RMSE','2월 R2','2월 RMSE','2월 평균차이']].mean().round(4).reset_index().to_excel(e,sheet_name='모델평균',index=False); t.round(4).to_excel(e,sheet_name='모델별_판정',index=False); z['Q'].reset_index().round(4).to_excel(e,sheet_name='온도차_범위별',index=False); z['C'].round(4).to_excel(e,sheet_name='벽체별_비율',index=False)
