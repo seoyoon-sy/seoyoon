@@ -71,6 +71,6 @@ for j in (5,6): g.cell(33,j,f'=MEDIAN({L(j)}2:{L(j)}31)').number_format='0.000'
 for j in (7,8): g.cell(33,j,f'=IF(COUNT({L(j)}2:{L(j)}31)=30,MEDIAN({L(j)}2:{L(j)}31),"30개 필요")').number_format='0.000'
 for c,x in zip('ABCDEFGHI',(48,34,14,22,12,14,18,18,12)): g.column_dimensions[c].width=x
 g.freeze_panes='B2'; w.row_dimensions[4].height=20
-wb.save(OUT/'β_계산틀_VOLTRA계단.xlsx'); print('저장',EX,'기대값 β',F.loc[EX,'β'],'τ_i',F.loc[EX,'τ_i'],'R2',F.loc[EX,'맞춤 R2'])
+wb.save(OUT/'β_계산틀_벽체1개용.xlsx'); print('저장',EX,'기대값 β',F.loc[EX,'β'],'τ_i',F.loc[EX,'τ_i'],'R2',F.loc[EX,'맞춤 R2'])
 # 같은 EPS면 비열교부 온도가 벽마다 같은지
 n=VD['normal']; a_=[s for s in TRAIN if s.startswith('결로 방지')]; print('결로 방지 벽끼리 VOLTRA 비열교부 온도 최대 차이',max(np.abs(n[s]['Tp']-n[a_[0]]['Tp']).max() for s in a_)); a2=[s for s in TRAIN if s.startswith('단열재 조정 0.01+')]; print('0.01 벽끼리',max(np.abs(n[s]['Tp']-n[a2[0]]['Tp']).max() for s in a2))
