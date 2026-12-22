@@ -6,6 +6,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter as L
 from openpyxl.formatting.rule import FormulaRule
 S=G+'step/'; DEP=['0mm','10mm','20mm','30mm','40mm','50mm','75mm','100mm','150mm','200mm','300mm','500mm']
+REAL=['0','5','10','20','30','50','75','100','150','200','300','500']; NM=lambda r:f'{REAL[int(r)]} mm ({int(r)+1}번째 출력점, 원본 엑셀 열 이름 {DEP[int(r)]})'   # .vtr 격자 좌표로 확인한 실제 위치
 F=pd.read_pickle(S+'fit30_3d_10.pkl'); st={k[0]:v for k,v in pd.read_pickle(S+'step30_3d_10.pkl').items()}
 def grp(s):
     for g in ('0.01','0.04','0.05','0.06'):
@@ -20,7 +21,7 @@ def head(ws,r,v,c0=1):
     for j,x in enumerate(v,c0): c=ws.cell(r,j,x); c.font=H; c.fill=HF; c.alignment=AL
 def build(fill,out):
     wb=Workbook(); w=wb.active; w.title='결과'; p=wb.create_sheet('입력1_공통'); q=wb.create_sheet('입력2_벽체30'); m=wb.create_sheet('계산')
-    head(p,1,['시간 (h)','실내 온도 (℃)','실외 온도 (℃)']+[g+'\n비열교부 표면온도 (℃)' for g in GR]); head(q,1,['시간 (h)']+[s+'\n('+DEP[int(RT[s])]+' 표면온도)' for s in W])
+    head(p,1,['시간 (h)','실내 온도 (℃)','실외 온도 (℃)']+[g+'\n비열교부 표면온도 (℃)' for g in GR]); head(q,1,['시간 (h)']+[s+'\n실제 '+NM(RT[s]) for s in W])
     for k in range(744):
         p.cell(k+2,1,k); q.cell(k+2,1,k)
         for j in range(2,9): p.cell(k+2,j).fill=Y; p.cell(k+2,j).number_format='0.00'
@@ -65,21 +66,21 @@ def build(fill,out):
     w['A8']='실외 온도 확인'; w['B8']='=IF(COUNT(입력1_공통!C2:C745)<744,"입력 전",IF(MAX(입력1_공통!C2:C745)-MIN(입력1_공통!C2:C745)+ABS(입력1_공통!C2)<0.01,"맞음","0 ℃가 아님"))'
     w['A9']='비열교부 5개 확인'; w['B9']='=IF(COUNT(입력1_공통!D2:H745)=0,"입력 전",IF(COUNT(입력1_공통!D2:H745)=3720,"맞음","덜 채워짐: "&COUNT(입력1_공통!D2:H745)&"/3720"))'
     for r in range(4,10): w.cell(r,1).font=B; w.cell(r,2).alignment=Alignment(horizontal='left')
-    head(w,11,['벽체 (VOLTRA 케이스 이름)','비열교부로 쓰는 열','Ψ (W/(m·K))','대표 깊이','β','τ_i (h)','맞춤 R²','입력 확인','모사기 β (참고)','차이 (%)','넣은 시간 수'])
+    head(w,11,['벽체 (VOLTRA 케이스 이름)','비열교부로 쓰는 열','Ψ (W/(m·K))','대표 깊이 (실제 위치)','β','τ_i (h)','맞춤 R²','입력 확인','모사기 β (참고)','차이 (%)','넣은 시간 수'])
     for j,s in enumerate(W):
         r=12+j; l=L(3+j); pc=L(4+GR.index(grp(s))); qc=L(2+j)
-        for c,v in enumerate((s,grp(s),round(PSI[s],3),DEP[int(RT[s])]),1): w.cell(r,c,v)
+        for c,v in enumerate((s,grp(s),round(PSI[s],3),NM(RT[s])),1): w.cell(r,c,v)
         w.cell(r,11,f'=IF(AND($B$7="맞음",$B$8="맞음",COUNT(입력1_공통!{pc}2:{pc}745)=744),COUNT(입력2_벽체30!{qc}2:{qc}745),0)')
         w.cell(r,5,f'=IF(K{r}=744,계산!{l}{B0_+1},"")').number_format='0.000'; w.cell(r,6,f'=IF(K{r}=744,계산!{l}{B0_},"")')
         w.cell(r,7,f'=IF(K{r}=744,1-(SUMSQ(계산!{l}{Y0}:{l}{Y0+199})-MAX(계산!{l}{Z0}:{l}{Z0+119}))/DEVSQ(계산!{l}{Y0}:{l}{Y0+199}),"")').number_format='0.000'
         T=f'입력2_벽체30!{qc}'; w.cell(r,8,f'=IF(COUNT({T}2:{qc}745)=0,"입력 전",IF(COUNT({T}2:{qc}745)<744,"744개가 아님",IF(K{r}=0,"공통 입력 확인",IF(OR({T}242-{T}241<0.3,ABS({T}241-{T}240)>0.1),"시간이 밀림: 240 h에 뛰지 않음",IF(ABS({T}745/{T}241-2)>0.1,"조건 확인: 239 h의 2배가 아님",IF(AVERAGE(입력1_공통!{pc}602:{pc}745)<=AVERAGE({T}602:{qc}745),"열이 바뀜: 비열교부보다 따뜻함",IF(MAX({T}602:{qc}745)-MIN({T}602:{qc}745)>0.3,"낮밤으로 흔들림: 일사 확인","맞음")))))))')
         w.cell(r,9,round(float(F.loc[s,'β']),3)); w.cell(r,10,f'=IF(K{r}=744,(E{r}/I{r}-1)*100,"")').number_format='0.0'
     w.conditional_formatting.add('H12:H41',FormulaRule(formula=['AND(H12<>"맞음",H12<>"입력 전")'],fill=PatternFill('solid',bgColor='F8CBAD')))
-    for c,x in zip('ABCDEFGHIJK',(46,26,13,11,10,10,10,34,14,10,12)): w.column_dimensions[c].width=x
+    for c,x in zip('ABCDEFGHIJK',(46,26,13,48,10,10,10,34,14,10,12)): w.column_dimensions[c].width=x
     p.column_dimensions['A'].width=9
     for c in 'BCDEFGH': p.column_dimensions[c].width=20
-    for j in range(2,32): q.column_dimensions[L(j)].width=24
-    p.row_dimensions[1].height=34; q.row_dimensions[1].height=48; p.freeze_panes='B2'; q.freeze_panes='B2'; w.freeze_panes='B12'; m.column_dimensions['A'].width=20
+    for j in range(2,32): q.column_dimensions[L(j)].width=30
+    p.row_dimensions[1].height=34; q.row_dimensions[1].height=62; p.freeze_panes='B2'; q.freeze_panes='B2'; w.freeze_panes='B12'; m.column_dimensions['A'].width=20
     wb.save(out)
 P='/tmp/claude-0/s/676462878000/scratchpad/pv/'
 if __name__=='__main__':

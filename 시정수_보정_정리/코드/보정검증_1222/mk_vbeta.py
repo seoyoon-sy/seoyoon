@@ -10,6 +10,7 @@ for a,b in ((S+'TO0.FTE','wall_TO.FTE'),(S+'TIstep10.FTE','Wall_TI.FTE'),(S+'TIs
 def val(f): return np.array([float(l.split()[1]) for l in open(f,encoding='utf-8').read().splitlines() if l.replace('"','').split()[:1]==[str(f).split('.')[-1]]])[:744]
 ti=val(BC/'Wall_TI.FTE'); assert len(ti)==744 and (ti[:240]==10).all() and (ti[240:]==20).all() and (val(BC/'wall_TO.FTE')==0).all() and (val(BC/'Wall_IG2.FSG')==0).all() and (val(BC/'Wall_ID2.FSD')==0).all(); print('실외 대류',val(BC/'Wall_HO.FHT')[[0,-1]])
 DEP=['0mm','10mm','20mm','30mm','40mm','50mm','75mm','100mm','150mm','200mm','300mm','500mm']
+REAL=['0','5','10','20','30','50','75','100','150','200','300','500']; NM=lambda r:f'{REAL[int(r)]} mm ({int(r)+1}번째 출력점, 원본 엑셀 열 이름 {DEP[int(r)]})'   # .vtr 격자 좌표로 확인한 실제 위치
 F=pd.read_pickle(S+'fit30_3d_10.pkl'); st={k[0]:v for k,v in pd.read_pickle(S+'step30_3d_10.pkl').items()}
 # 2) VOLTRA 출력이 0.01 ℃로 반올림되는 영향
 from an12 import fitb
@@ -64,12 +65,12 @@ assert all(s in TRAIN for s in SIX)
 head(g,1,['벽 (VOLTRA 케이스 이름)','먼저 돌릴 6개','Ψ (W/(m·K))','대표 깊이 (Tj로 쓸 열)','모사기 β','모사기 τ_i (h)','VOLTRA β (적는 칸)','VOLTRA τ_i (적는 칸)','β 차이 (%)'])
 od=sorted(TRAIN,key=lambda s:(s not in SIX,list(SIX).index(s) if s in SIX else 0,PSI[s]))
 for i,s in enumerate(od,2):
-    for j,v in enumerate((s,SIX.get(s,''),round(PSI[s],3),DEP[int(RT[s])]+' 표면온도',round(float(F.loc[s,'β']),3),int(F.loc[s,'τ_i'])),1): g.cell(i,j,v)
+    for j,v in enumerate((s,SIX.get(s,''),round(PSI[s],3),NM(RT[s]),round(float(F.loc[s,'β']),3),int(F.loc[s,'τ_i'])),1): g.cell(i,j,v)
     g.cell(i,7).fill=Y; g.cell(i,8).fill=Y; c=g.cell(i,9,f'=IF(G{i}="","",(G{i}/E{i}-1)*100)'); c.number_format='0.0'
 g.cell(33,1,'중앙값 (30벽을 모두 적었을 때 대표 β, τ_i)').font=B
 for j in (5,6): g.cell(33,j,f'=MEDIAN({L(j)}2:{L(j)}31)').number_format='0.000'
 for j in (7,8): g.cell(33,j,f'=IF(COUNT({L(j)}2:{L(j)}31)=30,MEDIAN({L(j)}2:{L(j)}31),"30개 필요")').number_format='0.000'
-for c,x in zip('ABCDEFGHI',(48,34,14,22,12,14,18,18,12)): g.column_dimensions[c].width=x
+for c,x in zip('ABCDEFGHI',(48,34,14,48,12,14,18,18,12)): g.column_dimensions[c].width=x
 g.freeze_panes='B2'; w.row_dimensions[4].height=20
 wb.save(OUT/'β_계산틀_벽체1개용.xlsx'); print('저장',EX,'기대값 β',F.loc[EX,'β'],'τ_i',F.loc[EX,'τ_i'],'R2',F.loc[EX,'맞춤 R2'])
 # 같은 EPS면 비열교부 온도가 벽마다 같은지
