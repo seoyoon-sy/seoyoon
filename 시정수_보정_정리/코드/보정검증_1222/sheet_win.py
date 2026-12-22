@@ -1,0 +1,5 @@
+from common import *
+z=pd.read_pickle(O+'an_win.pkl'); T,H=z['T'].reset_index(),z['H']; A=T[T['시험']=='독립 9벽'].groupby(['일사','구간','방법'],sort=False)[['1월 R2','1월 RMSE','2월 R2','2월 RMSE','2월 평균차이']].mean().reset_index()
+i=pd.DataFrame({'설명':['2월_원인_시간구간_PREREG.txt 결과. RMSE와 평균차이(예측 Ψ − 정답 Ψ) 단위 W/(m·K). 지금 일사: VOLTRA 1월 학습, 바로잡은 일사: 3D 모사기 1월 학습.','판정: 19~06시로 줄여도 5개 모델 평균 R²가 0.023(지금 일사), 0.041(바로잡은 일사)만 올라 기준 0.05에 못 미침 → 일출, 일몰 시각은 원인이 아니다.','기존 판정 1 기준을 통과한 경우는 어느 구간, 어느 방법에도 없다.','일사가 ΔTs를 줄이는 정도(4벽 평균, 바로잡은 일사): 1월 12~15 %, 2월 20~26 %, 가장 큰 시각은 22~23시.','본 방법의 14시간 구간은 이 결과로 바꾸지 않는다.']})
+with pd.ExcelWriter('/home/user/seoyoon/시정수_보정_정리/결과_외기조건/2월_원인_시간구간_결과.xlsx') as e:
+    i.to_excel(e,sheet_name='설명',index=False); A.round(4).to_excel(e,sheet_name='독립9벽_5모델평균',index=False); T.round(4).to_excel(e,sheet_name='모델별',index=False); H.round(3).to_excel(e,sheet_name='시각별_일사영향_벽별',index=False); H.groupby(['달','시각'],sort=False)[['감소 %','감소 ℃','일사 0 ΔTs']].mean().round(3).reset_index().to_excel(e,sheet_name='시각별_일사영향_평균',index=False)
