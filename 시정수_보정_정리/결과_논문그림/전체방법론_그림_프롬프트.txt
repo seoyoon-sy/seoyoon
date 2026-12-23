@@ -48,7 +48,7 @@ x: 2,3,5,7,10,13,18,24,30,36,42,48,60,72,96
 
 [3행 제목] 3. Application: January weather, night when heating started (VOLTRA)
 
-(3a) 선그래프 "Measured temperatures and their histories"
+(3a) 선그래프 "Air temperatures and their histories"
 x: Hour of the night, 18,19,20,21,22,23,0,1,2,3,4,5,6,7시. y: Temperature (°C)
 주황 실선 "Ti": 13.2,15.6,16.5,16.4,17.1,17.1,17.6,17.6,17.9,18.0,18.1,18.0,18.7,18.9
 주황 점선 "Ti_avg (restarts at 18:00)": 13.2,13.3,13.4,13.5,13.7,13.9,14.0,14.2,14.3,14.5,14.7,14.8,15.0,15.2
@@ -57,7 +57,7 @@ x: Hour of the night, 18,19,20,21,22,23,0,1,2,3,4,5,6,7시. y: Temperature (°C)
 
 (3b) 계산 상자 "Correction (night means)"
 위에서 아래로 상자 4개를 화살표로 연결:
-"Measured: dTs = 4.44 °C, dT = 19.4 °C"
+"Night means from VOLTRA: dTs = 4.44 °C, dT = 19.4 °C"
 "Indoor rise in the night >= 2 °C ? Yes: use beta. No: beta term = 0"
 "dTs_corr = dTs * (Ti - To) / [(Ti - To_avg) + beta*(Ti - Ti_avg)]"
 "= 4.44 * 19.4 / (22.2 + 2.6) = 3.47 °C"
