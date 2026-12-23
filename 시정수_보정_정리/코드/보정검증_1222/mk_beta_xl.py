@@ -15,7 +15,7 @@ def grp(s):
         if s.startswith('단열재 조') and (s.startswith('단열재 조정 '+g) or s.endswith(' '+g) or s.endswith('('+g+')')): return g
     assert s.startswith('결로 방지'); return '0.032'
 GR=['0.01','0.032','0.04','0.05','0.06']; GN={g:f'일반벽 단열재 {g}' for g in GR}; W=sorted(TRAIN,key=lambda s:PSI[s])
-BAD={'단열재 조정 0.06+결로 방지 단열재 0.004':'받은 파일 없음. 계산 필요'}
+BAD={'단열재 조정 0.06+결로 방지 단열재 0.004':'받은 파일은 결로 방지 단열재 밀도, 비열이 2200, 795로 들어감. 25, 1300으로 다시 계산 필요'}
 DN='/tmp/claude-0/s/676462878000/scratchpad/beta_new/'   # 2026-12-23 다시 받은 파일
 DATA={}; FILE={}
 for f in sorted(os.listdir(D)):
