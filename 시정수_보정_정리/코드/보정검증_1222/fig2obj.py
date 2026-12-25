@@ -228,8 +228,8 @@ def write_pptx(R,fn,title='',serif='Palatino Linotype',sans='Arial',kser=.375,ks
         B=np.array(B); return B[:,0].min(),B[:,1].min(),B[:,2].max(),B[:,3].max()
     walk(tree(R.items),sp); etree.cleanup_namespaces(sp); P.save(fn); return cnt[0]-1
 if __name__=='__main__':
-    import sys; from fig_coef import build
+    import sys,importlib; build=importlib.import_module(sys.argv[3] if len(sys.argv)>3 else 'fig_coef').build   # 사용: fig2obj.py 저장이름 [확인용 글자높이 또는 0] [그림 모듈]
     out=sys.argv[1]; fig,reg,seq=build(obj=True); R=record(fig,reg,seq); T='Determination and application of the correction coefficients'
     write_svg(R,out+'.svg',T and "'Palatino Linotype','Book Antiqua','TeX Gyre Pagella',Palatino,serif",title=T); n=write_pptx(R,out+'.pptx',T)
-    if len(sys.argv)>2: write_pptx(R,out+'_libre.pptx',T,serif='TeX Gyre Pagella',sans='Liberation Sans',kser=float(sys.argv[2]))
+    if len(sys.argv)>2 and float(sys.argv[2]): write_pptx(R,out+'_libre.pptx',T,serif='TeX Gyre Pagella',sans='Liberation Sans',kser=float(sys.argv[2]))
     from collections import Counter; print('도형 수',n,Counter(i['t'] for i in R.items))
