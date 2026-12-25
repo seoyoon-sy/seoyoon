@@ -1,5 +1,6 @@
 """보정계수 방법론 그림의 간단 버전(3단계). 값은 자세한 버전(fig_coef.py)과 같은 coef_vals.pkl."""
 from fig_style import *; from fig_coef import V,J,S; from matplotlib.lines import Line2D; import sys
+LAB=False   # True면 식의 분자와 분모 뜻을 적는다(fig_coef_simple2.py)
 def build(obj=False):
     W,H=190.,163.; C=Canvas(W,H,obj); T=C.T; w=V['step'][V['s']]; s=V['s']; ta=V['tau']; b=V['beta']
     XL,XR,PW=4,96.6,89.4; CL,CR=XL+PW/2,XR+PW/2; E1=117.6
@@ -32,6 +33,7 @@ def build(obj=False):
     Y3=127.4; C.frame(Y3,H-1.1,True); C.bar(Y3+3,r'Step 3. Correction of $\mathbf{\Delta}\mathbfit{T}_\mathbf{s}$')
     ye=Y3+22.6; g='Equation'; x=C.seq(8.5,ye,((r'$\Delta T_\mathrm{s,corr}$',DK),(' = ',DK),(r'$\Delta T_\mathrm{s}$',DK),(' × ',DK)),12,g=g,al='right')
     x1=C.seq(x+1,ye+4.0,((r'$(T_\mathrm{i}-T_\mathrm{o,avg})$',BL),(' + ',DK),(r'$\beta\,(T_\mathrm{i}-T_\mathrm{i,avg})$',RD)),12,g=g,al='center'); T((x+x1+1)/2,ye-3.0,r'$T_\mathrm{i}-T_\mathrm{o}$',12,va='baseline',g=g); C.bg.plot([x,x1+1],[ye-1.15,ye-1.15],color=DK,lw=.9,gid=g); print('식 오른쪽 끝',round(x1+1,1))
+    if LAB: T((x+x1+1)/2,Y3+13.6,'Present temperature difference',7.8,'#5A5A5A',g='Meaning of numerator'); T((x+x1+1)/2,Y3+31.2,'Effective temperature difference including the past',7.8,'#5A5A5A',g='Meaning of denominator')
     for yy,c1,c2,t1,t2,g in ((Y3+11.6,BL,'#E9EFF8','Outdoor term: every night',r'$T_\mathrm{o,avg}$: average of the past outdoor temperature','Rule outdoor'),(Y3+22.2,RD,'#FBEDEA',r'Indoor term: nights when $T_\mathrm{i}$ rises by 2 °C or more',r'$T_\mathrm{i,avg}$: average of the past indoor temperature','Rule indoor')): C.box(105.5,yy,77.5,9.4,fc=c2,ec=c1,lw=.7,g=g); T(108.2,yy+2.95,t1,8.4,DK,ha='left',g=g); T(108.2,yy+6.75,t2,7.8,'#5A5A5A',ha='left',g=g)
     return C.fig,C.REG,C.SEQ
 if __name__=='__main__':
